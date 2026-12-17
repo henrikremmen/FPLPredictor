@@ -3,6 +3,7 @@ export interface LoopBannerInput {
   event: number | null;
   window_open: boolean;
   locked: boolean;
+  early_bundle?: string | null;
   missed_locks: number[];
   job: { state: string; error: string | null };
   fpl_data: { checkout: boolean; age_hours: number | null; stale: boolean };
@@ -20,7 +21,8 @@ export function loopBanner(status: LoopBannerInput): LoopBanner | null {
   const notes: string[] = [];
   let headline: string | null = null;
   const running = status.job.state === "running";
-  const canLock = Boolean(status.event && status.window_open && !status.locked && !running);
+  // Any saved update counts (the last one before the deadline), so ask only when the round has none.
+  const canLock = Boolean(status.event && status.window_open && !status.locked && !status.early_bundle && !running);
   if (running) headline = `Locking GW${status.event}…`;
   else if (canLock) headline = `Lock window open for GW${status.event} – lock now`;
   if (canLock) notes.push("Refresh forecast also locks the round.");

@@ -44,7 +44,9 @@ from prospective_lock import digest, freeze_forecasts, utc, verify_lock
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = "incumbent"
 LOCK_WINDOW_HOURS = 30
-# Plan O6: a bundle locked after the previous deadline but before the window. Never counts in v1 or v2.
+# Saved updates (plan O6, widened 17 December 2026): every update before the deadline that is not the round's
+# one loop-v1 lock. The newest one before the deadline counts in v3. Never counts in v1 or v2.
+# ponytail: about 30 MB per update and superseded ones are kept; prune them if the disk fills up.
 EARLY_PROTOCOL = "loop-early-v1"
 EARLY_BUNDLES, EARLY_RESULTS = "artifacts/prospective_early", "artifacts/prospective_eval_early"
 CRITERION = {
@@ -142,20 +144,30 @@ def _attach_cup_minutes(root: Path, snapshot: Path, features: pd.DataFrame):
     return attached, sources
 
 
-def _has_bundle(root: Path, event: int, early: bool = False) -> bool:
-    folder, prefix = (EARLY_BUNDLES, "early") if early else ("artifacts/prospective", "loop")
-    return any((Path(root) / folder).glob(f"{prefix}_gw{event}_*/manifest.json"))
+def _has_bundle(root: Path, event: int) -> bool:
+    return any((Path(root) / "artifacts/prospective").glob(f"loop_gw{event}_*/manifest.json"))
+
+
+def _saved_at(bundle: str) -> pd.Timestamp:
+    """Lock time from the folder name, e.g. early_gw16_20261217T183305Z."""
+    return pd.to_datetime(bundle.rsplit("_", 1)[1], format="%Y%m%dT%H%M%SZ", utc=True)
+
+
+def _last_saved(root: Path, event: int) -> str | None:
+    """The round's newest bundle of either kind: the one v3 uses if nothing newer is saved."""
+    names = [found[event] for found in (_locked_events(root), _locked_events(root, early=True)) if event in found]
+    return max(names, key=_saved_at, default=None)
 
 
 def lock(root: Path, event: int, early: bool = False) -> Path:
     """Freeze incumbent, challengers and FPL ep_next on identical rows, plus each model's squad.
 
-    ``early`` (plan O6) writes a ``loop-early-v1`` bundle to its own folder. It is
-    refused once the round has any bundle; a normal lock is still made in the window.
+    A round has one ``loop-v1`` lock. ``early`` saves an update to its own folder as
+    often as wanted; v3 uses the last one before the deadline.
     """
     from capture_fpl import score_rows  # heavy import, only needed when locking
     root = Path(root)
-    if _has_bundle(root, event) or (early and _has_bundle(root, event, early=True)):
+    if not early and _has_bundle(root, event):
         raise ValueError(f"GW{event} is already locked; one bundle per round keeps the leaderboard honest")
     found = forecast_capture(root, event)
     if found is None:
@@ -226,13 +238,17 @@ def rounds(root: Path) -> dict[str, dict]:
 
 
 def early_rounds(root: Path) -> dict[str, dict]:
-    """O6 bundles locked before the 30-hour window. Kept apart from ``rounds`` so v1 and v2 never see them."""
+    """The newest saved update per round. Kept apart from ``rounds`` so v1 and v2 never see them.
+
+    Saved before the 30-hour window it is ``loop-early-v1``; inside the window it was made
+    exactly like a ``loop-v1`` lock, so v3 reports it as that type.
+    """
     found = {}
-    for bundle in sorted((Path(root) / EARLY_BUNDLES).glob("early_gw*")):
-        if bundle.name.endswith("_decisions") or not (bundle / "manifest.json").exists():
-            continue
-        found[bundle.name] = {"protocol": EARLY_PROTOCOL, "forecasts": [bundle.name],
-                              "decisions": bundle.name + "_decisions", "bundles": EARLY_BUNDLES, "results": EARLY_RESULTS}
+    for name in _locked_events(root, early=True).values():
+        manifest = json.loads((Path(root) / EARLY_BUNDLES / name / "manifest.json").read_text())
+        hours = (utc(manifest["deadline"]) - utc(manifest["started_at"])).total_seconds() / 3600
+        found[name] = {"protocol": EARLY_PROTOCOL if hours > LOCK_WINDOW_HOURS else CRITERION["protocol"], "forecasts": [name],
+                       "decisions": name + "_decisions", "bundles": EARLY_BUNDLES, "results": EARLY_RESULTS}
     return found
 
 
@@ -573,12 +589,13 @@ FIRST_LOOP_EVENT = 8  # the loop started with GW8; earlier rounds were never its
 
 
 def _locked_events(root: Path, early: bool = False) -> dict[int, str]:
+    """Round -> bundle: the loop-v1 lock, or with ``early`` the newest saved update."""
     found = {}
     folder, prefix = (EARLY_BUNDLES, "early") if early else ("artifacts/prospective", "loop")
     for path in sorted((Path(root) / folder).glob(f"{prefix}_gw*_*/manifest.json")):
         event = path.parent.name.split("_")[1][2:]
-        if event.isdigit():
-            found.setdefault(int(event), path.parent.name)
+        if event.isdigit() and not path.parent.name.endswith("_decisions") and (early or int(event) not in found):
+            found[int(event)] = path.parent.name
     return found
 
 
@@ -594,7 +611,7 @@ def status(root: Path, events: list[dict], now=None) -> dict:
     passed = sorted(int(e["id"]) for e in events if utc(e["deadline_time"]) <= now
                     and int(e["id"]) >= FIRST_LOOP_EVENT and int(e["id"]) not in locked)
     result = {"event": None, "deadline": None, "hours_to_deadline": None, "window_opens_at": None,
-              "window_open": False, "locked": False, "lock_bundle": None, "early_bundle": None,
+              "window_open": False, "locked": False, "lock_bundle": None, "early_bundle": None, "saved_at": None,
               "missed_locks": [e for e in passed if e not in early],
               "early_only": [e for e in passed if e in early],  # O6: saved for v3, not for v1 or v2
               "window_hours": LOCK_WINDOW_HOURS}
@@ -605,6 +622,8 @@ def status(root: Path, events: list[dict], now=None) -> dict:
                       window_opens_at=(deadline - pd.Timedelta(hours=LOCK_WINDOW_HOURS)).isoformat(),
                       window_open=hours <= LOCK_WINDOW_HOURS, locked=event in locked,
                       lock_bundle=locked.get(event), early_bundle=early.get(event))
+        saved = _last_saved(root, event)
+        result["saved_at"] = _saved_at(saved).isoformat() if saved else None
     result["status_line"] = _status_line(result)
     return result
 
@@ -612,19 +631,15 @@ def status(root: Path, events: list[dict], now=None) -> dict:
 def _status_line(s: dict) -> str:
     """O7: the one line `update.sh` ends with and This week shows."""
     when = lambda iso: pd.Timestamp(iso).strftime("%d %b %H:%M UTC")
-    early = " (early bundle saved)" if s["early_bundle"] else ""
     if s["event"] is None:
         head = "no upcoming deadline"
-    elif s["locked"]:
-        head = f"GW{s['event']} is locked"
-    elif s["window_open"]:
-        head = f"GW{s['event']} is NOT locked; the window is open until {when(s['deadline'])}{early}"
+    elif s["saved_at"]:
+        head = f"GW{s['event']} is saved from the update {when(s['saved_at'])}; the last update before {when(s['deadline'])} counts"
     else:
-        head = f"GW{s['event']} is not locked; the window opens {when(s['window_opens_at'])}{early}"
+        head = f"GW{s['event']} is not saved yet; run an update before {when(s['deadline'])}"
     rounds_text = lambda events: ", ".join(f"GW{e}" for e in events)
     lost = f"Lost rounds: {rounds_text(s['missed_locks'])}" if s["missed_locks"] else "No lost rounds"
-    saved = f" Early bundle only: {rounds_text(s['early_only'])}." if s["early_only"] else ""
-    return f"Lock status: {head}. {lost}.{saved}"
+    return f"Lock status: {head}. {lost}."
 
 
 def latest_events(root: Path) -> list[dict]:
@@ -659,7 +674,7 @@ def shadow_rounds(root: Path, now) -> list[str]:
 
 
 def auto(root: Path, now=None, run_capture=None) -> dict:
-    """Hourly: lock the next round inside the window, refresh outcomes, evaluate, rebuild the leaderboard."""
+    """Save the next round's forecasts (every update, the last one counts), refresh outcomes, evaluate, rebuild the leaderboard."""
     root = Path(root)
     now = utc(now or datetime.now(timezone.utc))
     if run_capture is None:
@@ -679,16 +694,19 @@ def auto(root: Path, now=None, run_capture=None) -> dict:
                 run_capture(root, "loop")
                 result["captured"].append("loop")
             result["locked"] = str(lock(root, event))
-        elif hours > LOCK_WINDOW_HOURS and not locked and not _has_bundle(root, event, early=True):
-            # O6: an early bundle, so a round that is missed in the window still counts in v3.
+        elif hours > 0:
+            # Save this update unless the newest forecasts are already saved: the last one before the deadline counts in v3.
             try:
                 previous = max((utc(e["deadline_time"]) for e in events if utc(e["deadline_time"]) <= now), default=None)
                 found = forecast_capture(root, event)
                 if found is None or (previous is not None and utc(found[1]["forecast_at"]) <= previous):
                     run_capture(root, "early")
                     result["captured"].append("early")
-                result["locked_early"] = str(lock(root, event, early=True))
-            except ValueError as exc:  # the early bundle is a safety net; never stop the evaluation for it
+                    found = forecast_capture(root, event)
+                saved = _last_saved(root, event)
+                if found is None or saved is None or utc(found[1]["forecast_at"]) > _saved_at(saved):
+                    result["locked_early"] = str(lock(root, event, early=True))
+            except ValueError as exc:  # never stop the evaluation for it
                 result["early_error"] = str(exc)
     checked = {int(e["id"]) for e in events if e.get("finished") and e.get("data_checked")}
     for name, spec in {**rounds(root), **early_rounds(root)}.items():

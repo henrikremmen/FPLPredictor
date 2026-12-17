@@ -685,12 +685,16 @@ with Holm. The leaderboard shows v1 and v2 side by side, plus a secondary
 measure where each model picks XI and captain in 300 ownership-weighted legal
 squads.
 
-**Early bundles and criterion v3** (plan O6, O7, E5; 10 December 2026). When
-`auto` runs after the previous deadline but before the 30-hour window and the
-round has no bundle, it locks an early bundle (`loop-early-v1`) on the same rows
-for every model in `artifacts/prospective_early/`, evaluated into
-`artifacts/prospective_eval_early/`. The normal `loop-v1` lock is still made in
-the window. Early bundles never count in v1 or v2.
+**Saved updates and criterion v3** (plan O6, O7, E5; 10 December 2026, widened
+17 December). Every `auto` run before the deadline with a newer forecast than the
+last saved one saves a bundle on the same rows for every model. The first one
+inside the 30-hour window is the round's single `loop-v1` lock in
+`artifacts/prospective/`; all others go to `artifacts/prospective_early/`. Only
+the newest of those is evaluated, into `artifacts/prospective_eval_early/`, and
+they never count in v1 or v2. v3 reports a bundle saved more than 30 hours before
+the deadline as `loop-early-v1` and later ones as `loop-v1`. The v3 rule itself
+("the last one locked before the deadline") is unchanged, and the widening was
+made before any GW16 outcome existed.
 [Criterion v3](prospective_criterion_v3_2026-12-10.md) (`src/criterion_v3.py`)
 counts both types from GW16, one bundle per round (the last before the
 deadline), with v2's cohort and statistics. It adds a non-inferiority rule for a
@@ -814,14 +818,14 @@ forecast Gameweek, the share of forecasts without market data, FPL `code`
 coverage, missed locks and the last evaluated round. Each issue is described
 by its effect on decisions.
 
-The app shows a banner while the lock window is open (30 hours before the
-deadline) and the round is not locked: **Lock window open for GW N – lock now**.
+The app shows a banner when the deadline is less than 30 hours away and no update
+is saved for the round: **Lock window open for GW N – lock now**.
 Its button runs the same `prospective_loop.py auto` as a background job on the
 machine running the API (`POST /api/loop/lock`; progress in
-`GET /api/loop/status`). **Refresh forecast** inside the window also starts the
-lock once the new forecast is saved (plan M16, 12 November 2026); if the lock
-check fails, the forecast is kept and the banner still offers the button.
-Nothing is scheduled; a second lock of a locked round is refused. The banner also lists rounds that were never locked and a stale
+`GET /api/loop/status`). **Refresh forecast** also saves the round once the new
+forecast is saved (plan M16, 12 November 2026; at any time before the deadline
+since 17 December); if that fails, the forecast is kept and the next refresh
+tries again. Nothing is scheduled. The banner also lists rounds that were never locked and a stale
 `fpl-data` checkout. A challenger becomes eligible
 for a *manual* promotion review only under the pre-registered criterion in
 [docs/prospective_criterion_2026-10-22.md](prospective_criterion_2026-10-22.md).

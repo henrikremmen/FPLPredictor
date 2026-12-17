@@ -32,8 +32,8 @@ When to run what, and what in the app needs it: [Updating](docs/updating.md).
 ```bash
 ./update.sh                                         # all routine steps below in order (./update.sh retrain also retrains)
 .venv/bin/python src/capture_fpl.py                 # new FPL snapshot + forecasts (what Refresh forecast does)
-.venv/bin/python src/prospective_loop.py auto       # before each deadline and after FPL checks a round (or the app's Lock button; Refresh forecast in the last 30 h also locks); earlier in the week it saves an early bundle
-.venv/bin/python src/prospective_loop.py status     # one line: locked or not, when the window opens, lost rounds (update.sh ends with it)
+.venv/bin/python src/prospective_loop.py auto       # saves the round for the model comparison and evaluates finished rounds; the last run before the deadline counts (Refresh forecast does the same)
+.venv/bin/python src/prospective_loop.py status     # one line: last saved update, deadline, lost rounds (update.sh ends with it)
 .venv/bin/python src/maintenance_refit.py report refit_DATE   # the retrain's refit challenger against production (promote refuses without criterion v3)
 .venv/bin/python src/uncertainty_replay.py          # interval calibration and P(points >= 10) on the replay (diagnostics)
 .venv/bin/python src/replay.py                      # replay this season's rounds and the skill ladder against FPL's ep_next (diagnostics)

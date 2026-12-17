@@ -32,7 +32,7 @@ fi
 step "Forecast"
 $py src/capture_fpl.py
 
-# After the forecast, so a lock inside the 30-hour window reuses it instead of capturing again.
+# After the forecast: saves it for the model comparison. The last update before the deadline counts.
 step "Prospective loop"
 $py src/prospective_loop.py auto
 
@@ -40,5 +40,5 @@ step "Top managers"
 $py src/top_managers.py collect
 
 printf '\nDone.\n'
-# O7: the last line says whether the round is locked, when the window opens and which rounds are lost.
+# O7: the last line says when the round was last saved, its deadline and which rounds are lost.
 $py src/prospective_loop.py status
