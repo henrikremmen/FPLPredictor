@@ -498,6 +498,41 @@ def _v3_lines(section: dict) -> list[str]:
     return lines + [""]
 
 
+LADDER_FIELDS = ("model", "rounds", "points_diff_mean", "points_ci", "mae_diff_mean", "mae_diff_ci")
+
+
+def skill_ladder(root: Path) -> dict | None:
+    """E8: every model against FPL's ep_next per round, from the newest replay (src/replay.py). Diagnostics only."""
+    found = sorted((Path(root) / "artifacts/replay").glob("*/summary.json"))
+    if not found:
+        return None
+    summary = json.loads(found[-1].read_text())
+    return {"replay_folder": str(found[-1].parent.relative_to(root)), "generated_at": summary["generated_at"],
+            "reference": "fpl_ep_next", "explored_season_caveat": summary.get("explored_season_caveat"),
+            "sources": {source: {"rounds": part["rounds"],
+                                 "rows": [{k: row.get(k) for k in LADDER_FIELDS} for row in part["against"]["fpl_ep_next"]]}
+                        for source, part in summary["sources"].items()}}
+
+
+def _ladder_lines(ladder: dict | None) -> list[str]:
+    if not ladder:
+        return ["## Skill ladder (E8)", "", "No replay yet: run `python src/replay.py`.", ""]
+    ci = lambda pair, spec: "–" if not pair else f"{pair[0]:{spec}} … {pair[1]:{spec}}"
+    fmt = lambda value, spec: "–" if value is None else format(value, spec)
+    lines = ["## Skill ladder (E8; diagnostics, never counted)", "",
+             f"From `{ladder['replay_folder']}`. Points: mean actual points per round over 300 synthetic squads (best single "
+             "free transfer, XI and captain) against `fpl_ep_next`; positive is better. Δ MAE: cohort weekly absolute error "
+             "against `fpl_ep_next`; negative is better.", ""]
+    for source, title in (("locked", "Locked loop rounds"), ("replay", "Replayed rounds")):
+        part = ladder["sources"].get(source, {"rounds": [], "rows": []})
+        lines += [f"**{title}** ({len(part['rounds'])} rounds)", "",
+                  "| Model | Rounds | Points vs ep_next/round | 95% CI | Δ MAE vs ep_next | 95% CI |", "|---|---:|---:|---|---:|---|"]
+        lines += [f"| {r['model']} | {r['rounds']} | {fmt(r['points_diff_mean'], '+.2f')} | {ci(r['points_ci'], '+.2f')} | "
+                  f"{fmt(r['mae_diff_mean'], '+.3f')} | {ci(r['mae_diff_ci'], '+.3f')} |" for r in part["rows"]]
+        lines.append("")
+    return lines
+
+
 def leaderboard(root: Path) -> dict:
     output = Path(root) / "artifacts/prospective_eval"
     output.mkdir(parents=True, exist_ok=True)
@@ -513,6 +548,7 @@ def leaderboard(root: Path) -> dict:
                                      "needed": MIN_CALIBRATION_ROUNDS}
     result["criterion_v2"] = criterion_v2_section(root)
     result["criterion_v3"] = criterion_v3_section(root)
+    result["skill_ladder"] = skill_ladder(root)
     (output / "leaderboard.json").write_text(json.dumps(result, indent=2, default=str))
     lines = ["| Model | Rounds (counted) | Team points | Δ team pts/round | 95% CI | Weekly MAE | Δ MAE | Criterion |",
              "|---|---:|---:|---:|---|---:|---:|---|"]
@@ -527,7 +563,7 @@ def leaderboard(root: Path) -> dict:
         f"({CRITERION['document']}); only `{CRITERION['protocol']}` rounds count. "
         "The loop never changes the production model.\n\n" + "\n".join(lines) + "\n\n"
         + secondary_table(result["models"]) + "\n".join(_v2_lines(result["criterion_v2"])) + "\n"
-        + "\n".join(_v3_lines(result["criterion_v3"])) + "\n" +
+        + "\n".join(_v3_lines(result["criterion_v3"])) + "\n" + "\n".join(_ladder_lines(result["skill_ladder"])) + "\n" +
         f"Playing-time calibration (M7): {result['minutes_calibration']['rounds']} of "
         f"{MIN_CALIBRATION_ROUNDS} evaluated rounds needed.\n")
     return result

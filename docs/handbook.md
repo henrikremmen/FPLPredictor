@@ -700,6 +700,26 @@ bundle type per round. `prospective_loop.py status` prints one lock-status line;
 `update.sh` ends with it and This week shows it (`status_line` in
 `GET /api/loop/status`).
 
+**Replay, decision measure and skill ladder** (plan E6, E7, E8, T8; diagnostics
+only, never counted in v1–v3):
+
+```bash
+.venv/bin/python src/replay.py                    # artifacts/replay/<UTC>/, about ten minutes (--no-refit is faster)
+.venv/bin/python src/decision_backtest.py --synthetic artifacts/decision_synthetic_DATE   # E7 on 66 historical rounds
+```
+
+`replay.py` replays every 2026-27 round that has an observation after the
+previous deadline (a capture, else a light fpl-data snapshot). Price, status and
+chance of playing come from that observation, never from the export after the
+round. Models: the production artifact the app used then, the production recipe
+refitted on every match before the deadline (`refit_recipe`), frozen challengers
+trained before the deadline, FPL's `ep_next`, `last5` and `season_avg`. Each round
+is scored on v2's cohort and with the E7 decision measure: in 300 synthetic
+squads each model makes its best single free transfer and picks XI and captain.
+The locked loop rounds are scored the same way. The leaderboard and the model
+card show the **skill ladder**: points per round against `ep_next` with a 95%
+interval. The old decision gate in `./update.sh retrain` is unchanged.
+
 **Shadow season** (`src/shadow_season.py`, plan E2): each policy (`hold`,
 `incumbent`, challengers) carries your real squad, bank, purchase prices and
 free transfers forward round by round. It decides from the loop's locked bundle

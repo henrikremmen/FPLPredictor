@@ -62,7 +62,8 @@ class ModelCardTest(unittest.TestCase):
     def test_empty_repository_gives_an_honest_empty_card(self):
         with tempfile.TemporaryDirectory() as tmp:
             card = model_card(Path(tmp))
-            self.assertEqual(card["rounds"], {"shown": 0, "counted_v1": 0, "counted_v2": 0, "needed": 8})
+            self.assertEqual(card["rounds"], {"shown": 0, "counted_v1": 0, "counted_v2": 0, "counted_v3": 0, "needed": 8})
+            self.assertIsNone(card["skill_ladder"])
             self.assertEqual(card["leaderboard"], [])
             self.assertIn("pre-registered criterion", card["claim"])
             self.assertTrue(card["limitations"])

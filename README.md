@@ -34,6 +34,7 @@ When to run what, and what in the app needs it: [Updating](docs/updating.md).
 .venv/bin/python src/capture_fpl.py                 # new FPL snapshot + forecasts (what Refresh forecast does)
 .venv/bin/python src/prospective_loop.py auto       # before each deadline and after FPL checks a round (or the app's Lock button; Refresh forecast in the last 30 h also locks); earlier in the week it saves an early bundle
 .venv/bin/python src/prospective_loop.py status     # one line: locked or not, when the window opens, lost rounds (update.sh ends with it)
+.venv/bin/python src/replay.py                      # replay this season's rounds and the skill ladder against FPL's ep_next (diagnostics)
 .venv/bin/python src/top_managers.py collect        # after a deadline: top 100, legacy, top 1% and YouTuber squads (or History → Top managers → Update)
 .venv/bin/python src/copy_check.py collect --entry <FPL id>   # who in your mini-leagues looks most like a YouTuber or a friend (also part of Update)
 .venv/bin/python src/fpl_collect.py --data-root fpl-data auto   # own data: daily snapshot, deadline checkpoints, finished rounds

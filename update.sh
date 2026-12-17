@@ -21,6 +21,8 @@ if [ "${1:-}" = retrain ]; then
   step "Retrain"
   $py src/nextgen_models.py
   $py src/decision_backtest.py
+  # E7: decision measure on synthetic squads, reported next to the gate (never replaces it).
+  $py src/decision_backtest.py --synthetic "artifacts/decision_synthetic_$(date -u +%Y%m%dT%H%M%SZ)"
   $py src/production_models.py
 fi
 

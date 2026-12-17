@@ -44,6 +44,18 @@ export default function ModelScreen() {
                   ))}
                 </Card>
               </Section>
+              {data.skill_ladder ? (
+                <Section title="Against FPL's own forecast" subtitle="Points per round on 300 synthetic squads vs ep_next; diagnostics">
+                  <Card>
+                    {(["locked", "replay"] as const).flatMap((source) => (data.skill_ladder?.sources[source]?.rows ?? []).map((row) => (
+                      <View key={`${source}-${row.model}`} style={styles.row}>
+                        <Text style={styles.model}>{row.model === "incumbent" ? "Production (incumbent)" : row.model}</Text>
+                        <Text style={styles.caption}>{source === "locked" ? "Locked" : "Replayed"} · {row.rounds} rounds · {signed(row.points_diff_mean)} pts{row.points_ci ? ` (${signed(row.points_ci[0])} to ${signed(row.points_ci[1])})` : ""}</Text>
+                      </View>
+                    )))}
+                  </Card>
+                </Section>
+              ) : null}
               <Section title="Calibration and limits">
                 <Card>
                   <Fact label="Q10–Q90 hit rate" value={`${percent(data.calibration.interval_coverage)} (aim ${percent(data.calibration.interval_nominal)})`} />

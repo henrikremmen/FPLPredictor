@@ -52,6 +52,10 @@ This week in the app shows the same line.
 Retraining is not needed every week. Run it when several new rounds have been
 added since the last time, for example every few weeks.
 
+The skill ladder on **History → Model and data** (how each model does against
+FPL's own forecast) comes from `src/replay.py`, which is not part of
+`update.sh` (about ten minutes). Run it after a few new evaluated rounds.
+
 ## When to run it
 
 | When | What happens | What update.sh does |
