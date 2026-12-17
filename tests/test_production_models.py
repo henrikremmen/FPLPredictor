@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -43,6 +44,24 @@ class ProductionModelTests(unittest.TestCase):
             loaded = joblib.load(path)
         self.assertIsInstance(loaded, ProductionModel)
         self.assertEqual(loaded.points_model["component"], "points")
+
+    def test_retrain_keeps_the_newest_eligible_quantile_evaluation(self):
+        from production_models import uncertainty_evaluation
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            models = root / "artifacts/models"
+            for name, eligible in (("nextgen_old", True), ("nextgen_bad", False), ("nextgen_new", None)):
+                (models / name).mkdir(parents=True)
+                if eligible is not None:
+                    (models / name / "uncertainty_evaluation.json").write_text(
+                        json.dumps({"evaluation_eligible": eligible}))
+            # nextgen_new has no report of its own: fall back to the eligible one, never the ineligible one.
+            self.assertEqual(uncertainty_evaluation(root, models / "nextgen_new").parent.name, "nextgen_old")
+            # An evaluation's own verdict wins, even when it is ineligible.
+            self.assertEqual(uncertainty_evaluation(root, models / "nextgen_bad").parent.name, "nextgen_bad")
+            (models / "nextgen_old/uncertainty_evaluation.json").unlink()
+            self.assertIsNone(uncertainty_evaluation(root, models / "nextgen_new"))
 
 
 if __name__ == "__main__":

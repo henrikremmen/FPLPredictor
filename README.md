@@ -88,4 +88,4 @@ npm run typecheck:mobile && npm run test:mobile
 
 Two data checkouts live in the repository root and are ignored by Git:
 `data-source/` ([vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League))
-and `fpl-data/` (own collected data, a clone of the private github.com/henrikremmen/fpl-data).
+and `fpl-data/` (own collected data, built from an empty folder by `src/fpl_collect.py`; see [setup](SETUP.md)).

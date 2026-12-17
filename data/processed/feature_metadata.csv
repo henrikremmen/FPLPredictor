@@ -73,6 +73,7 @@ mng_underdog_win,mng_underdog_win,current_fixture_outcome,raw,POST_MATCH,UNSAFE_
 mng_win,mng_win,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Assistant Manager scoring component in 2024/25; match-result-derived
 modified,modified,market,raw snapshot,UNKNOWN,REVIEW,Exact pre/post-deadline collection timing is not guaranteed
 defensive_contribution,defensive_contribution,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,"FPL API match-level defensive-contribution count, present from 2025/26"
+code,code,raw_other,raw,UNKNOWN,REVIEW,Preserved; timing/meaning needs review before modelling
 derived_team_id,derived_team_id,identifier_metadata,raw/renamed,IDENTIFIER,REVIEW,"Use for grouping, joins, or reporting; not as an unexamined numeric feature"
 opp_team_name,opp_team_name,identifier_metadata,raw/renamed,IDENTIFIER,REVIEW,"Use for grouping, joins, or reporting; not as an unexamined numeric feature"
 points,points,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor

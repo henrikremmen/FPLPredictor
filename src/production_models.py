@@ -36,6 +36,25 @@ def latest_evaluation(root: Path) -> Path:
     return max(candidates, key=lambda path: (path / "decision_backtest.json").stat().st_mtime)
 
 
+def uncertainty_evaluation(root: Path, evaluation: Path) -> Path | None:
+    """The evaluation's own quantile report, else the newest eligible one.
+
+    Nothing in the retrain writes this report, so without the fallback a retrain
+    silently drops Q10–Q90 and the stable/upside profiles stop working.
+    """
+    own = evaluation / "uncertainty_evaluation.json"
+    if own.exists():
+        return own
+    eligible = []
+    for path in root.glob("artifacts/models/*/uncertainty_evaluation.json"):
+        try:
+            if json.loads(path.read_text()).get("evaluation_eligible") is True:
+                eligible.append(path)
+        except (OSError, ValueError):
+            continue
+    return max(eligible, key=lambda path: path.stat().st_mtime, default=None)
+
+
 def build(root: Path, evaluation: Path | None = None) -> Path:
     root = Path(root)
     evaluation = evaluation or latest_evaluation(root)
@@ -43,10 +62,8 @@ def build(root: Path, evaluation: Path | None = None) -> Path:
     decision_path = evaluation / "decision_backtest.json"
     settings = json.loads(settings_path.read_text())
     decision = json.loads(decision_path.read_text())
-    uncertainty_path = evaluation / "uncertainty_evaluation.json"
-    uncertainty_report = (
-        json.loads(uncertainty_path.read_text()) if uncertainty_path.exists() else {}
-    )
+    uncertainty_path = uncertainty_evaluation(root, evaluation)
+    uncertainty_report = json.loads(uncertainty_path.read_text()) if uncertainty_path else {}
     winner = str(settings["winner"])
     points_family = winner if decision["deployment_eligible"] else "incumbent_blend"
 
@@ -112,9 +129,8 @@ def build(root: Path, evaluation: Path | None = None) -> Path:
         "evaluation_artifact": str(evaluation.resolve()),
         "evaluation_settings_sha256": _sha256(settings_path),
         "decision_backtest_sha256": _sha256(decision_path),
-        "uncertainty_evaluation_sha256": (
-            _sha256(uncertainty_path) if uncertainty_path.exists() else None
-        ),
+        "uncertainty_evaluation": str(uncertainty_path.resolve()) if uncertainty_path else None,
+        "uncertainty_evaluation_sha256": _sha256(uncertainty_path) if uncertainty_path else None,
         "decision_gate": bool(decision["decision_gate"]),
         "candidate": winner,
     }

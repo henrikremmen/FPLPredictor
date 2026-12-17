@@ -531,8 +531,9 @@ not implemented. Individual international minutes and travel are not modelled.
 ### Own data repository (fpl-data)
 
 vaastav stopped weekly updates after 2024-25, so current seasons come from our
-own collection in `fpl-data/` (a clone of the private repository
-`henrikremmen/fpl-data`). The collector runs locally, on demand, and decides
+own collection in `fpl-data/`, built from an empty folder by `src/fpl_collect.py`
+(the original is the private repository `henrikremmen/fpl-data`; see
+[setup](../SETUP.md)). The collector runs locally, on demand, and decides
 from the files already there what is due:
 
 - a light snapshot (bootstrap, fixtures, event status, set-piece notes) once a
@@ -565,7 +566,7 @@ The collector source is `src/fpl_collect.py`; `fpl-data/collector/` holds
 copies, and the test suite fails if they drift.
 
 ```bash
-git clone https://github.com/henrikremmen/fpl-data.git fpl-data   # once, ignored by Git
+mkdir fpl-data                                                      # once, ignored by Git (the owner clones the private henrikremmen/fpl-data)
 cp src/fpl_collect.py src/data_contract.py fpl-data/collector/      # after changing either file
 .venv/bin/python src/fpl_collect.py --data-root fpl-data export --xp-snapshots data/raw/live_fpl
 ```
@@ -845,4 +846,4 @@ after the deadline **History → Top managers → Update** (or
 
 Two data checkouts live in the repository root and are ignored by Git:
 `data-source/` (https://github.com/vaastav/Fantasy-Premier-League) and
-`fpl-data/` (own collected data, a clone of the private https://github.com/henrikremmen/fpl-data).
+`fpl-data/` (own collected data, built from an empty folder by `src/fpl_collect.py`; see [setup](../SETUP.md)).
