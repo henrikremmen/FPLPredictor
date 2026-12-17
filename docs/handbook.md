@@ -734,6 +734,13 @@ The locked loop rounds are scored the same way. The leaderboard and the model
 card show the **skill ladder**: points per round against `ep_next` with a 95%
 interval. The old decision gate in `./update.sh retrain` is unchanged.
 
+**Intervals and big scorers on the replay** (plan M25, M24; diagnostics):
+`.venv/bin/python src/uncertainty_replay.py` after `replay.py`. It tests a
+per-position, per-availability rescaling of Q10 and Q90 fitted only on earlier
+rounds, and P(points ≥ 10) from the quantiles and from a classifier, including a
+captain test on synthetic squads with the hindsight ceiling and the most-owned
+floor. A policy is registered as a challenger only when its goal is met.
+
 **Shadow season** (`src/shadow_season.py`, plan E2): each policy (`hold`,
 `incumbent`, challengers) carries your real squad, bank, purchase prices and
 free transfers forward round by round. It decides from the loop's locked bundle
