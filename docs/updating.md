@@ -38,9 +38,16 @@ The steps run in this order, and each prints `== <name>` in the terminal:
 4. **Prospective loop:** `prospective_loop.py auto` locks the round when the
    deadline is less than 30 hours away and evaluates rounds FPL has checked. It
    reuses the forecast from step 3. **Refresh forecast** in the app starts this lock by
-   itself when the window is open and the round is not locked yet.
+   itself when the window is open and the round is not locked yet. Run earlier in
+   the week (after the previous deadline, before the window), it saves an **early
+   bundle** in `artifacts/prospective_early/` instead, so the round is not lost if
+   the window is missed. Early bundles count only in criterion v3.
 5. **Top managers:** `top_managers.py collect` fetches what the top 100,
    legacy, top 1% and YouTuber managers fielded in the latest round.
+
+After `Done.` the script prints one **lock status** line (`prospective_loop.py status`):
+whether the next round is locked, when its window opens and which rounds were lost.
+This week in the app shows the same line.
 
 Retraining is not needed every week. Run it when several new rounds have been
 added since the last time, for example every few weeks.
@@ -50,6 +57,7 @@ added since the last time, for example every few weeks.
 | When | What happens | What update.sh does |
 |---|---|---|
 | Every day after 02:30 UTC | FPL price changes are done | Daily snapshot |
+| After the previous deadline, before the window | Nothing is locked yet | Saves an early bundle (counts in criterion v3 only) |
 | 30 hours before the deadline | The lock window opens | Locks the round in the prospective loop |
 | 24, 6 and 1 hours before the deadline | Deadline checkpoints | Snapshot. These cannot be fetched afterwards |
 | Right before the deadline | Last chance to decide | Fresh forecast with the latest news |

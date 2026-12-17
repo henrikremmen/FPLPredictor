@@ -5,7 +5,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { TeamResponse, ThisWeek } from "@fplmodell/api-client";
 import { CHIP_LABELS, type Chip, adviceDiff, adviceSummary, formatMoney, formatPoints, fplChecklist } from "@fplmodell/shared";
 import { Button, Card } from "../components/ui";
+import { useQuery } from "@tanstack/react-query";
 import { useThisWeek } from "../hooks/useFeatures";
+import { api } from "../lib/api";
 import { colors, spacing, typography } from "../theme";
 
 const STEPS = ["transfers", "lineup", "captain", "chip"] as const;
@@ -33,12 +35,13 @@ export function ThisWeekPanel({ team }: { team: TeamResponse }) {
     setDone(next);
     AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => undefined);
   };
+  const loop = useQuery({ queryKey: ["loop-status"], queryFn: () => api.loopStatus() });  // O7; shared with LockBanner
   if (week.isError) return <Card><Text style={styles.error}>Could not work out this week's plan.</Text></Card>;
   if (!week.data) return <Card><Text style={styles.caption}>Working out this week's plan…</Text></Card>;
-  return <ThisWeekView team={team} week={week.data} done={done} onToggle={toggle} changed={changed} />;
+  return <ThisWeekView team={team} week={week.data} done={done} onToggle={toggle} changed={changed} lockStatus={loop.data?.status_line} />;
 }
 
-export function ThisWeekView({ team, week, done, onToggle, changed = [] }: { team: TeamResponse; week: ThisWeek; done: string[]; onToggle: (step: string) => void; changed?: string[] }) {
+export function ThisWeekView({ team, week, done, onToggle, changed = [], lockStatus }: { team: TeamResponse; week: ThisWeek; done: string[]; onToggle: (step: string) => void; changed?: string[]; lockStatus?: string }) {
   const { strategy: s, lineup } = week;
   const captain = lineup.starters.find(p => p.role === "C")?.name ?? s.captain.captain.name;
   const vice = lineup.starters.find(p => p.role === "VC")?.name ?? s.captain.vice_captain.name;
@@ -54,6 +57,7 @@ export function ThisWeekView({ team, week, done, onToggle, changed = [] }: { tea
   return (
     <Card>
       <Text style={typography.eyebrow}>This week · GW{team.target_event}</Text>
+      {lockStatus ? <Text style={styles.caption}>{lockStatus}</Text> : null}
       {changed.length > 0 ? <Text style={styles.warning}>Plan changed since you last looked: {changed.join(" · ")}</Text> : null}
       {STEPS.map((step, index) => (
         <View key={step} style={[styles.step, done.includes(step) && styles.done]}>

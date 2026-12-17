@@ -27,7 +27,7 @@ const timeline = process.env.TIMELINE_FIXTURE ? JSON.parse(readFileSync(process.
   timelineWeek(3, squadAfterMove, { final: false }),
 ] };
 const loopClosed = { event: 11, deadline: '2026-11-21T11:00:00Z', hours_to_deadline: 300, window_opens_at: '2026-11-20T05:00:00Z', window_open: false,
-  locked: false, lock_bundle: null, missed_locks: [], window_hours: 30, command: '.venv/bin/python src/prospective_loop.py auto',
+  locked: false, lock_bundle: null, missed_locks: [], window_hours: 30, status_line: 'Lock status: GW11 is not locked; the window opens 20 Nov 05:00 UTC. No lost rounds.', command: '.venv/bin/python src/prospective_loop.py auto',
   job: { state: 'idle', error: null, result: null, elapsed_seconds: 0 },
   fpl_data: { checkout: true, latest_snapshot_at: '2026-11-06T03:00:00Z', age_hours: 3, stale: false, exported_rounds: [1, 2], alert_hours: 36 } };
 const modelCard = { generated_at: '2026-11-06T15:00:00Z', production: { model_path: 'm', model_family: 'market_hgb', caveat: null },
@@ -192,6 +192,7 @@ test('this week: the steps in order, the XI after the transfer, and a checklist 
   const week = page.getByRole('region', { name: 'This week', exact: true });
   await expect(week.getByRole('heading', { name: 'Player 8 → Upgrade' })).toBeVisible();
   await expect(week).toContainText('Player 8 (£5.0m)');
+  await expect(week).toContainText('Lock status: GW11 is not locked; the window opens 20 Nov 05:00 UTC. No lost rounds.');  // O7
   await expect(week).toContainText('Plan A 80%');
   await expect(week).toContainText('Upgrade is close to a price rise (97%)');
   await expect(week.getByRole('heading', { name: 'Captain Upgrade' })).toBeVisible();

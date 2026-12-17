@@ -685,6 +685,21 @@ with Holm. The leaderboard shows v1 and v2 side by side, plus a secondary
 measure where each model picks XI and captain in 300 ownership-weighted legal
 squads.
 
+**Early bundles and criterion v3** (plan O6, O7, E5; 10 December 2026). When
+`auto` runs after the previous deadline but before the 30-hour window and the
+round has no bundle, it locks an early bundle (`loop-early-v1`) on the same rows
+for every model in `artifacts/prospective_early/`, evaluated into
+`artifacts/prospective_eval_early/`. The normal `loop-v1` lock is still made in
+the window. Early bundles never count in v1 or v2.
+[Criterion v3](prospective_criterion_v3_2026-12-10.md) (`src/criterion_v3.py`)
+counts both types from GW16, one bundle per round (the last before the
+deadline), with v2's cohort and statistics. It adds a non-inferiority rule for a
+maintenance refit (`refit_*`): at least 4 rounds, upper 95% bound of Δ MAE below
++0.010 and Δ pinball below +0.002. The leaderboard shows v1, v2 and v3 and the
+bundle type per round. `prospective_loop.py status` prints one lock-status line;
+`update.sh` ends with it and This week shows it (`status_line` in
+`GET /api/loop/status`).
+
 **Shadow season** (`src/shadow_season.py`, plan E2): each policy (`hold`,
 `incumbent`, challengers) carries your real squad, bank, purchase prices and
 free transfers forward round by round. It decides from the loop's locked bundle

@@ -46,6 +46,8 @@ export function ThisWeek({ team, onNavigate }: { team: TeamResponse; onNavigate:
   const [changed, setChanged] = useState<string[]>([]);
   const [shadow, setShadow] = useState<ShadowSummary | null>(null);
   useEffect(() => { api.shadowSummary(team.session_id).then(setShadow).catch(() => setShadow(null)); }, [team.session_id]);
+  const [lockLine, setLockLine] = useState("");  // O7: same line as the end of update.sh
+  useEffect(() => { api.loopStatus().then(s => setLockLine(s.status_line ?? "")).catch(() => undefined); }, [team.target_event]);
   const [done, toggle] = useDone(`fpl-this-week-v1-${team.entry_id}-${team.target_event}`);
   useEffect(() => {
     let active = true;
@@ -86,6 +88,7 @@ export function ThisWeek({ team, onNavigate }: { team: TeamResponse; onNavigate:
       ? "You corrected this squad by hand."
       : `Squad from your public FPL picks for GW${team.event}; transfers you made since that deadline are missing.`}
       {" "}<button className="link-button" onClick={() => onNavigate("squad")}>Correct squad, bank or free transfers</button></p>
+    {lockLine && <p className="import-note">{lockLine}</p>}
     {error && <p className="workspace-warning" role="alert">{error}</p>}
     {changed.length > 0 && <p className="workspace-warning" role="status">Plan changed since you last looked: {changed.join(" · ")}</p>}
     {!week && !error && <p className="section-copy">Working out this week's plan…</p>}

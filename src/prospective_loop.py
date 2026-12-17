@@ -44,6 +44,9 @@ from prospective_lock import digest, freeze_forecasts, utc, verify_lock
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = "incumbent"
 LOCK_WINDOW_HOURS = 30
+# Plan O6: a bundle locked after the previous deadline but before the window. Never counts in v1 or v2.
+EARLY_PROTOCOL = "loop-early-v1"
+EARLY_BUNDLES, EARLY_RESULTS = "artifacts/prospective_early", "artifacts/prospective_eval_early"
 CRITERION = {
     "version": 1, "registered": "2026-10-22", "document": "docs/prospective_criterion_2026-10-22.md",
     "protocol": "loop-v1", "min_rounds": 8, "primary": "locked_team_points", "confidence": 0.95,
@@ -139,11 +142,20 @@ def _attach_cup_minutes(root: Path, snapshot: Path, features: pd.DataFrame):
     return attached, sources
 
 
-def lock(root: Path, event: int) -> Path:
-    """Freeze incumbent, challengers and FPL ep_next on identical rows, plus each model's squad."""
+def _has_bundle(root: Path, event: int, early: bool = False) -> bool:
+    folder, prefix = (EARLY_BUNDLES, "early") if early else ("artifacts/prospective", "loop")
+    return any((Path(root) / folder).glob(f"{prefix}_gw{event}_*/manifest.json"))
+
+
+def lock(root: Path, event: int, early: bool = False) -> Path:
+    """Freeze incumbent, challengers and FPL ep_next on identical rows, plus each model's squad.
+
+    ``early`` (plan O6) writes a ``loop-early-v1`` bundle to its own folder. It is
+    refused once the round has any bundle; a normal lock is still made in the window.
+    """
     from capture_fpl import score_rows  # heavy import, only needed when locking
     root = Path(root)
-    if any((root / "artifacts/prospective").glob(f"loop_gw{event}_*/manifest.json")):
+    if _has_bundle(root, event) or (early and _has_bundle(root, event, early=True)):
         raise ValueError(f"GW{event} is already locked; one bundle per round keeps the leaderboard honest")
     found = forecast_capture(root, event)
     if found is None:
@@ -191,7 +203,8 @@ def lock(root: Path, event: int) -> Path:
     predictions["feature_snapshot_at"] = manifest["forecast_at"]
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    destination = root / "artifacts/prospective" / f"loop_gw{event}_{stamp}"
+    destination = (root / EARLY_BUNDLES / f"early_gw{event}_{stamp}" if early
+                   else root / "artifacts/prospective" / f"loop_gw{event}_{stamp}")
     freeze_forecasts(predictions, deadline=_deadline(snapshot, event), sources=sources,
                      models=models, destination=destination)
     verify_lock(destination)
@@ -212,12 +225,28 @@ def rounds(root: Path) -> dict[str, dict]:
     return found
 
 
+def early_rounds(root: Path) -> dict[str, dict]:
+    """O6 bundles locked before the 30-hour window. Kept apart from ``rounds`` so v1 and v2 never see them."""
+    found = {}
+    for bundle in sorted((Path(root) / EARLY_BUNDLES).glob("early_gw*")):
+        if bundle.name.endswith("_decisions") or not (bundle / "manifest.json").exists():
+            continue
+        found[bundle.name] = {"protocol": EARLY_PROTOCOL, "forecasts": [bundle.name],
+                              "decisions": bundle.name + "_decisions", "bundles": EARLY_BUNDLES, "results": EARLY_RESULTS}
+    return found
+
+
+def _folders(root: Path, spec: dict) -> tuple[Path, Path]:
+    return (Path(root) / spec.get("bundles", "artifacts/prospective"),
+            Path(root) / spec.get("results", "artifacts/prospective_eval"))
+
+
 def evaluate(root: Path) -> dict[str, str]:
     """Score every round FPL has checked; returns round -> evaluated/pending/done."""
     root = Path(root)
-    prospective, results = root / "artifacts/prospective", root / "artifacts/prospective_eval"
     status = {}
-    for name, spec in rounds(root).items():
+    for name, spec in {**rounds(root), **early_rounds(root)}.items():
+        prospective, results = _folders(root, spec)
         output = results / name
         parts = [(output / "forecasts" / bundle, prospective / bundle) for bundle in spec["forecasts"]]
         decisions = (output / "decisions", prospective / spec["decisions"])
@@ -419,6 +448,56 @@ def _v2_lines(section: dict) -> list[str]:
     return lines
 
 
+def criterion_v3_section(root: Path) -> dict:
+    """E5: v3 statistics over one bundle per round (the last before the deadline), loop-v1 or loop-early-v1."""
+    import criterion_v2
+    import criterion_v3
+    entries = []
+    for name, spec in {**rounds(root), **early_rounds(root)}.items():
+        if spec["protocol"] not in criterion_v3.CRITERION_V3["protocols"]:
+            continue
+        prospective, results = _folders(root, spec)
+        manifest = json.loads((prospective / name / "manifest.json").read_text())
+        entries.append({"round": name, "GW": int(manifest["GW"]), "protocol": spec["protocol"],
+                        "started_at": manifest["started_at"], "bundle": prospective / name,
+                        "decisions": prospective / spec["decisions"], "results": results / name})
+    chosen = criterion_v3.select_bundles(entries)
+    for entry in chosen:
+        entry["evaluated"] = (entry["results"] / "round.json").exists()
+    rows = [criterion_v2.load_round(e["results"], e["bundle"], e["decisions"]) for e in chosen
+            if e["counted"] and e["evaluated"]]
+    document = Path(root) / criterion_v3.CRITERION_V3["document"]
+    return {"criterion": criterion_v3.CRITERION_V3,
+            "criterion_document_sha256": hashlib.sha256(document.read_bytes()).hexdigest() if document.exists() else None,
+            "counted": criterion_v3.summarize(pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()),
+            "bundles": [{key: e[key] for key in ("GW", "round", "protocol", "started_at", "counted", "evaluated")}
+                        for e in chosen]}
+
+
+def _v3_lines(section: dict) -> list[str]:
+    fmt = lambda value, spec="+.3f": "–" if value is None else format(value, spec)
+    criterion, rule = section["criterion"], section["criterion"]["refit_rule"]
+    lines = [f"## Criterion v3 ({criterion['document']})", "",
+             f"Registered {criterion['registered']}. Counts `loop-v1` and `loop-early-v1` bundles from "
+             f"GW{criterion['first_event']}, one per round (the last before the deadline). Same cohort and measure as v2. "
+             f"Maintenance refit (`{rule['prefix']}*`): at least {rule['min_rounds']} rounds, upper 95% bound of Δ MAE below "
+             f"{rule['mae_margin']:+.3f} and Δ pinball below {rule['pinball_margin']:+.3f}.", "",
+             "| Model | Role | Rounds | Δ MAE | 95% CI | Δ pinball | Holm p | Criterion | Refit rule |",
+             "|---|---|---:|---:|---|---:|---:|---|---|"]
+    if not section["counted"]:
+        lines.append("| – | – | 0 | – | – | – | – | – | – |")
+    for row in section["counted"]:
+        ci = "–" if row["mae_diff_ci"] is None else f"{row['mae_diff_ci'][0]:+.3f} … {row['mae_diff_ci'][1]:+.3f}"
+        refit = "–" if row["refit_rule_met"] is None else ("met" if row["refit_rule_met"] else "not met")
+        lines.append(f"| {row['model']} | {row['role']} | {row['rounds']} | {fmt(row['mae_diff_mean'])} | {ci} | "
+                     f"{fmt(row['pinball_diff_mean'])} | {fmt(row['p_holm'], '.3f')} | "
+                     f"{'met' if row['criterion_met'] else 'not met'} | {refit} |")
+    lines += ["", "**Bundle per round**", "", "| GW | Bundle | Type | Counts in v3 | Evaluated |", "|---:|---|---|---|---|"]
+    lines += [f"| {b['GW']} | {b['round']} | {b['protocol']} | {'yes' if b['counted'] else 'no'} | "
+              f"{'yes' if b['evaluated'] else 'no'} |" for b in section["bundles"]]
+    return lines + [""]
+
+
 def leaderboard(root: Path) -> dict:
     output = Path(root) / "artifacts/prospective_eval"
     output.mkdir(parents=True, exist_ok=True)
@@ -433,6 +512,7 @@ def leaderboard(root: Path) -> dict:
     result["minutes_calibration"] = {"rounds": int(calibration["round"].nunique()) if len(calibration) else 0,
                                      "needed": MIN_CALIBRATION_ROUNDS}
     result["criterion_v2"] = criterion_v2_section(root)
+    result["criterion_v3"] = criterion_v3_section(root)
     (output / "leaderboard.json").write_text(json.dumps(result, indent=2, default=str))
     lines = ["| Model | Rounds (counted) | Team points | Δ team pts/round | 95% CI | Weekly MAE | Δ MAE | Criterion |",
              "|---|---:|---:|---:|---|---:|---:|---|"]
@@ -446,7 +526,8 @@ def leaderboard(root: Path) -> dict:
         f"# Prospective leaderboard\n\nGenerated {result['generated_at']}. Criterion v{CRITERION['version']} "
         f"({CRITERION['document']}); only `{CRITERION['protocol']}` rounds count. "
         "The loop never changes the production model.\n\n" + "\n".join(lines) + "\n\n"
-        + secondary_table(result["models"]) + "\n".join(_v2_lines(result["criterion_v2"])) + "\n" +
+        + secondary_table(result["models"]) + "\n".join(_v2_lines(result["criterion_v2"])) + "\n"
+        + "\n".join(_v3_lines(result["criterion_v3"])) + "\n" +
         f"Playing-time calibration (M7): {result['minutes_calibration']['rounds']} of "
         f"{MIN_CALIBRATION_ROUNDS} evaluated rounds needed.\n")
     return result
@@ -455,9 +536,10 @@ def leaderboard(root: Path) -> dict:
 FIRST_LOOP_EVENT = 8  # the loop started with GW8; earlier rounds were never its job
 
 
-def _locked_events(root: Path) -> dict[int, str]:
+def _locked_events(root: Path, early: bool = False) -> dict[int, str]:
     found = {}
-    for path in sorted((Path(root) / "artifacts/prospective").glob("loop_gw*_*/manifest.json")):
+    folder, prefix = (EARLY_BUNDLES, "early") if early else ("artifacts/prospective", "loop")
+    for path in sorted((Path(root) / folder).glob(f"{prefix}_gw*_*/manifest.json")):
         event = path.parent.name.split("_")[1][2:]
         if event.isdigit():
             found.setdefault(int(event), path.parent.name)
@@ -471,12 +553,14 @@ def status(root: Path, events: list[dict], now=None) -> dict:
     after ``now`` rather than FPL's ``is_next``, so an old capture still works.
     """
     now = utc(now or datetime.now(timezone.utc))
-    locked = _locked_events(root)
+    locked, early = _locked_events(root), _locked_events(root, early=True)
     upcoming = sorted((e for e in events if utc(e["deadline_time"]) > now), key=lambda e: utc(e["deadline_time"]))
-    missed = sorted(int(e["id"]) for e in events if utc(e["deadline_time"]) <= now
+    passed = sorted(int(e["id"]) for e in events if utc(e["deadline_time"]) <= now
                     and int(e["id"]) >= FIRST_LOOP_EVENT and int(e["id"]) not in locked)
     result = {"event": None, "deadline": None, "hours_to_deadline": None, "window_opens_at": None,
-              "window_open": False, "locked": False, "lock_bundle": None, "missed_locks": missed,
+              "window_open": False, "locked": False, "lock_bundle": None, "early_bundle": None,
+              "missed_locks": [e for e in passed if e not in early],
+              "early_only": [e for e in passed if e in early],  # O6: saved for v3, not for v1 or v2
               "window_hours": LOCK_WINDOW_HOURS}
     if upcoming:
         event, deadline = int(upcoming[0]["id"]), utc(upcoming[0]["deadline_time"])
@@ -484,8 +568,37 @@ def status(root: Path, events: list[dict], now=None) -> dict:
         result.update(event=event, deadline=deadline.isoformat(), hours_to_deadline=round(hours, 2),
                       window_opens_at=(deadline - pd.Timedelta(hours=LOCK_WINDOW_HOURS)).isoformat(),
                       window_open=hours <= LOCK_WINDOW_HOURS, locked=event in locked,
-                      lock_bundle=locked.get(event))
+                      lock_bundle=locked.get(event), early_bundle=early.get(event))
+    result["status_line"] = _status_line(result)
     return result
+
+
+def _status_line(s: dict) -> str:
+    """O7: the one line `update.sh` ends with and This week shows."""
+    when = lambda iso: pd.Timestamp(iso).strftime("%d %b %H:%M UTC")
+    early = " (early bundle saved)" if s["early_bundle"] else ""
+    if s["event"] is None:
+        head = "no upcoming deadline"
+    elif s["locked"]:
+        head = f"GW{s['event']} is locked"
+    elif s["window_open"]:
+        head = f"GW{s['event']} is NOT locked; the window is open until {when(s['deadline'])}{early}"
+    else:
+        head = f"GW{s['event']} is not locked; the window opens {when(s['window_opens_at'])}{early}"
+    rounds_text = lambda events: ", ".join(f"GW{e}" for e in events)
+    lost = f"Lost rounds: {rounds_text(s['missed_locks'])}" if s["missed_locks"] else "No lost rounds"
+    saved = f" Early bundle only: {rounds_text(s['early_only'])}." if s["early_only"] else ""
+    return f"Lock status: {head}. {lost}.{saved}"
+
+
+def latest_events(root: Path) -> list[dict]:
+    """Events from the newest capture's bootstrap; no network."""
+    found = captures(root)
+    return _gz(found[-1][0] / "bootstrap.json.gz")["events"] if found else []
+
+
+def lock_status(root: Path, now=None) -> str:
+    return status(root, latest_events(root), now)["status_line"]
 
 
 def shadow_rounds(root: Path, now) -> list[str]:
@@ -530,10 +643,22 @@ def auto(root: Path, now=None, run_capture=None) -> dict:
                 run_capture(root, "loop")
                 result["captured"].append("loop")
             result["locked"] = str(lock(root, event))
+        elif hours > LOCK_WINDOW_HOURS and not locked and not _has_bundle(root, event, early=True):
+            # O6: an early bundle, so a round that is missed in the window still counts in v3.
+            try:
+                previous = max((utc(e["deadline_time"]) for e in events if utc(e["deadline_time"]) <= now), default=None)
+                found = forecast_capture(root, event)
+                if found is None or (previous is not None and utc(found[1]["forecast_at"]) <= previous):
+                    run_capture(root, "early")
+                    result["captured"].append("early")
+                result["locked_early"] = str(lock(root, event, early=True))
+            except ValueError as exc:  # the early bundle is a safety net; never stop the evaluation for it
+                result["early_error"] = str(exc)
     checked = {int(e["id"]) for e in events if e.get("finished") and e.get("data_checked")}
-    for name, spec in rounds(root).items():
-        manifest = json.loads((Path(root) / "artifacts/prospective" / spec["forecasts"][0] / "manifest.json").read_text())
-        done = (Path(root) / "artifacts/prospective_eval" / name / "round.json").exists()
+    for name, spec in {**rounds(root), **early_rounds(root)}.items():
+        prospective, results = _folders(root, spec)
+        manifest = json.loads((prospective / spec["forecasts"][0] / "manifest.json").read_text())
+        done = (results / name / "round.json").exists()
         if not done and int(manifest["GW"]) in checked and outcome_capture(root, int(manifest["GW"]), manifest["deadline"]) is None:
             run_capture(root, "outcomes")
             result["captured"].append("outcomes")
@@ -546,10 +671,13 @@ def auto(root: Path, now=None, run_capture=None) -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["auto", "lock", "evaluate", "leaderboard", "extend"])
+    parser.add_argument("command", choices=["auto", "lock", "evaluate", "leaderboard", "extend", "status"])
     parser.add_argument("--event", type=int)
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args(argv)
+    if args.command == "status":  # O7: one plain line, from the newest capture
+        print(lock_status(args.root))
+        return 0
     if args.command == "lock":
         if args.event is None:
             parser.error("lock needs --event")

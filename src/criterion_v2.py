@@ -80,16 +80,21 @@ def load_round(eval_dir: Path, bundle: Path, decisions: Path) -> pd.DataFrame:
     return metrics.assign(round=Path(eval_dir).name)
 
 
-def _bootstrap(per_round: np.ndarray) -> tuple[float, float, np.ndarray]:
-    rng = np.random.default_rng(CRITERION_V2["seed"])
-    means = rng.choice(per_round, (CRITERION_V2["resamples"], len(per_round)), replace=True).mean(axis=1)
-    tail = (1 - CRITERION_V2["confidence"]) / 2 * 100
+def _bootstrap(per_round: np.ndarray, criterion: dict | None = None) -> tuple[float, float, np.ndarray]:
+    criterion = criterion or CRITERION_V2
+    rng = np.random.default_rng(criterion["seed"])
+    means = rng.choice(per_round, (criterion["resamples"], len(per_round)), replace=True).mean(axis=1)
+    tail = (1 - criterion["confidence"]) / 2 * 100
     return float(np.percentile(means, tail)), float(np.percentile(means, 100 - tail)), means
 
 
-def summarize(rows: pd.DataFrame) -> list[dict]:
-    """Per challenger: paired per-round cohort differences, block-bootstrap CI and Holm-adjusted p."""
-    reference = CRITERION_V2["reference"]
+def summarize(rows: pd.DataFrame, criterion: dict | None = None) -> list[dict]:
+    """Per challenger: paired per-round cohort differences, block-bootstrap CI and Holm-adjusted p.
+
+    ``criterion`` defaults to v2. v3 passes its own seed and registration; the method is the same.
+    """
+    criterion = criterion or CRITERION_V2
+    reference = criterion["reference"]
     if rows.empty:
         return []
     ref = rows[rows.model.eq(reference)].set_index(["round", "player_id"])
@@ -104,25 +109,26 @@ def summarize(rows: pd.DataFrame) -> list[dict]:
             both = joined.dropna(subset=["pinball", "pinball_ref"])
             row["pinball_diff_mean"] = float((both.pinball - both.pinball_ref).groupby(level=0).mean().mean())
         if len(diff) >= 2:
-            low, high, means = _bootstrap(diff.to_numpy(float))
+            low, high, means = _bootstrap(diff.to_numpy(float), criterion)
             row["mae_diff_ci"] = [low, high]
             row["p_one_sided"] = float((means >= 0).mean())  # share of resamples where the challenger is not better
         results.append(row)
-    _holm(results)
+    _holm(results, criterion)
     for row in results:
-        primary = row["model"] == CRITERION_V2["primary_challenger"]
+        primary = row["model"] == criterion["primary_challenger"]
         ci_ok = row["mae_diff_ci"] is not None and row["mae_diff_ci"][1] < 0
         guard = row["pinball_diff_mean"] is None or row["pinball_diff_mean"] <= 0
-        enough = row["rounds"] >= CRITERION_V2["min_rounds"]
+        enough = row["rounds"] >= criterion["min_rounds"]
         row["role"] = "primary" if primary else "exploratory"
         row["criterion_met"] = bool(enough and guard and (ci_ok if primary else
-                                    row["p_holm"] is not None and row["p_holm"] < 1 - CRITERION_V2["confidence"]))
+                                    row["p_holm"] is not None and row["p_holm"] < 1 - criterion["confidence"]))
     return results
 
 
-def _holm(results: list[dict]) -> None:
+def _holm(results: list[dict], criterion: dict | None = None) -> None:
     """Holm step-down over the exploratory challengers' one-sided p-values."""
-    explore = sorted((r for r in results if r["model"] != CRITERION_V2["primary_challenger"] and r["p_one_sided"] is not None),
+    criterion = criterion or CRITERION_V2
+    explore = sorted((r for r in results if r["model"] != criterion["primary_challenger"] and r["p_one_sided"] is not None),
                      key=lambda r: r["p_one_sided"])
     running = 0.0
     for rank, row in enumerate(explore):

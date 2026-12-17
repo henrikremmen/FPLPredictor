@@ -22,8 +22,9 @@ const week = {
 describe("This week (W1)", () => {
   it("shows the steps after the transfer and ticks one off", () => {
     const toggled: string[] = [];
-    render(<ThisWeekView team={team} week={week} done={["captain"]} onToggle={step => toggled.push(step)} changed={["Captain: Salah → Haaland"]} />);
+    render(<ThisWeekView team={team} week={week} done={["captain"]} onToggle={step => toggled.push(step)} changed={["Captain: Salah → Haaland"]} lockStatus="Lock status: GW12 is locked. No lost rounds." />);
     expect(screen.getByText("Plan changed since you last looked: Captain: Salah → Haaland")).toBeTruthy();
+    expect(screen.getByText("Lock status: GW12 is locked. No lost rounds.")).toBeTruthy();  // O7
     expect(screen.getByText("1. Saka → Palmer")).toBeTruthy();
     expect(screen.getByText("Sell Saka (£9.8m). Buy Palmer (£10.5m).")).toBeTruthy();
     expect(screen.getByText("✓. Captain Haaland")).toBeTruthy();

@@ -767,10 +767,7 @@ def refresh_team(session_id: str) -> dict:
 
 
 def _loop_events() -> list[dict]:
-    found = prospective_loop.captures(ROOT)
-    if not found:
-        return []
-    return prospective_loop._gz(found[-1][0] / "bootstrap.json.gz")["events"]
+    return prospective_loop.latest_events(ROOT)
 
 
 def _loop_status() -> dict:

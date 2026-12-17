@@ -700,7 +700,13 @@ export interface LoopStatus {
   window_open: boolean;
   locked: boolean;
   lock_bundle: string | null;
+  /** O6: a loop-early-v1 bundle for the next round (counts in criterion v3 only). */
+  early_bundle?: string | null;
   missed_locks: number[];
+  /** Passed rounds with only an early bundle. */
+  early_only?: number[];
+  /** O7: the same line `update.sh` ends with. */
+  status_line?: string;
   window_hours: number;
   command: string;
   job: { state: "idle" | "running" | "complete" | "failed"; error: string | null; result: Record<string, unknown> | null; elapsed_seconds: number };

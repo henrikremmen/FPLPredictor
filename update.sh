@@ -35,3 +35,5 @@ step "Top managers"
 $py src/top_managers.py collect
 
 printf '\nDone.\n'
+# O7: the last line says whether the round is locked, when the window opens and which rounds are lost.
+$py src/prospective_loop.py status
