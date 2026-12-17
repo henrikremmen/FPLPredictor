@@ -52,6 +52,10 @@ This week in the app shows the same line.
 Retraining is not needed every week. Run it when several new rounds have been
 added since the last time, for example every few weeks.
 
+A retrain also trains a maintenance refit challenger, `refit_<date>`. It never
+replaces the production model by itself: `src/maintenance_refit.py promote`
+refuses until criterion v3's refit rule is met on at least four locked rounds.
+
 The skill ladder on **History → Model and data** (how each model does against
 FPL's own forecast) comes from `src/replay.py`, which is not part of
 `update.sh` (about ten minutes). Run it after a few new evaluated rounds.

@@ -700,6 +700,20 @@ bundle type per round. `prospective_loop.py status` prints one lock-status line;
 `update.sh` ends with it and This week shows it (`status_line` in
 `GET /api/loop/status`).
 
+**Maintenance refit and promotion** (plan M23, M26). `./update.sh retrain` now
+also writes the quantile report for the new evaluation artifact
+(`src/uncertainty_models.py`), runs the E7 decision measure next to the old gate,
+and trains `refit_<date>` with a non-inferiority report
+(`artifacts/challengers/refit_<date>/non_inferiority.json`). Criterion v3's
+refit rule on locked rounds decides; the replay's `refit_recipe` is shown for
+information. Promotion is manual and refuses unless the rule is met:
+
+```bash
+.venv/bin/python src/maintenance_refit.py report refit_DATE
+.venv/bin/python src/maintenance_refit.py promote refit_DATE        # shows the difference; refuses without the v3 rule
+.venv/bin/python src/maintenance_refit.py promote refit_DATE --yes  # only after the rule is met
+```
+
 **Replay, decision measure and skill ladder** (plan E6, E7, E8, T8; diagnostics
 only, never counted in v1–v3):
 

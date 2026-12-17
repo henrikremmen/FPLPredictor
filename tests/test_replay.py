@@ -62,6 +62,8 @@ class DecisionMeasureTest(unittest.TestCase):
         gate = lines.index("  $py src/decision_backtest.py")
         self.assertTrue(lines[gate + 2].startswith('  $py src/decision_backtest.py --synthetic "artifacts/decision_synthetic_'))
         self.assertEqual(lines[gate + 3], "  $py src/production_models.py")
+        self.assertEqual(lines[gate - 1], "  $py src/uncertainty_models.py  # M26: Q10–Q90 judged again on the new evaluation artifact")
+        self.assertEqual(lines[gate + 5], "  $py src/maintenance_refit.py train --features data/processed")
 
 
 class ReplayInputTest(unittest.TestCase):
