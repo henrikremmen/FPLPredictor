@@ -411,20 +411,19 @@ def add_attacking_and_fpl_features(
         last1 = shifted(df, values)
         store.add(
             f"{alias}_last1", last1, source=source, group="market",
-            transformation="shift(1)", safety="REVIEW",
-            notes="FPL snapshot collection timing is not guaranteed pre-deadline",
+            transformation="shift(1)", notes="Earlier rounds' deadline values (T7)",
         )
         store.add(
             f"{alias}_change", values - last1, source=source, group="market",
-            transformation=f"current {source} - shifted {source}", timing="UNKNOWN",
-            safety="REVIEW", notes="Uses current-row snapshot with uncertain timing",
+            transformation=f"current {source} - shifted {source}", timing="AT_DEADLINE",
+            notes="This round's deadline value minus the last one (T7)",
         )
         for window in WINDOWS:
             store.add(
                 f"{alias}_last{window}", rolling_prior(df, values, window, "sum"),
                 source=source, group="market",
                 transformation=f"shift(1), rolling({window}).sum(min_periods=1)",
-                safety="REVIEW", notes="Historical snapshot timing remains uncertain",
+                notes="Earlier rounds' deadline values (T7)",
             )
 
     xp = numeric(df, "xP")
@@ -678,18 +677,17 @@ def add_team_opponent_and_matchup_features(
 def raw_feature_metadata(columns: Iterable[str]) -> list[FeatureInfo]:
     """Classify every preserved raw/source column by timing and prediction safety."""
     identifiers = {
-        "season", "player_id", "fixture", "GW", "round", "name", "id", "position",
+        "season", "player_id", "fixture", "GW", "round", "name", "id",
         "team", "derived_team_id", "opponent_team", "opp_team_name", "kickoff_time",
-        "kickoff_time_formatted", "was_home",
+        "kickoff_time_formatted",
     }
+    known_before_deadline = {"position", "was_home"}  # model inputs (T7)
     known_pre_match = {
         "points_before_match", "team_goals_scored_before_match",
         "team_goals_conceded_before_match", "team_goals_diff_before_match",
     }
-    unknown_timing = {
-        "selected", "transfers_in", "transfers_out", "transfers_balance", "value",
-        "price_m", "modified",
-    }
+    at_deadline = {"selected", "transfers_in", "transfers_out", "transfers_balance", "value", "price_m"}
+    unknown_timing = {"modified"}
     xp = {"xP"}
     post_match = {
         "assists", "attempted_passes", "big_chances_created", "big_chances_missed",
@@ -720,6 +718,10 @@ def raw_feature_metadata(columns: Iterable[str]) -> list[FeatureInfo]:
                 f"Renamed from {original_source}; " if original_source != column else ""
             )
             rows.append(FeatureInfo(column, original_source, "identifier_metadata", "raw/renamed", "IDENTIFIER", "REVIEW", rename_note + "Use for grouping, joins, or reporting; not as an unexamined numeric feature"))
+        elif column in known_before_deadline:
+            rows.append(FeatureInfo(column, original_source, "fixture_list", "raw", "PRE_DEADLINE", "SAFE", "Known from the player registry and fixture list before the deadline (T7)"))
+        elif column in at_deadline:
+            rows.append(FeatureInfo(column, column, "market", "raw snapshot", "AT_DEADLINE", "SAFE", "Set at the round's deadline: in 2026-27 value equals the pre-deadline now_cost for every player in GW5, 8, 10 and 12, and transfers_in correlates 0.999 with transfers before the deadline (T7, docs/phaseN5_2026-12-10.md)"))
         elif column in known_pre_match:
             rows.append(FeatureInfo(column, column, "team", "raw pre-match cumulative", "PRE_MATCH", "SAFE", "Validated against prior team fixture in expanded source"))
         elif column in xp:
@@ -738,13 +740,49 @@ def raw_feature_metadata(columns: Iterable[str]) -> list[FeatureInfo]:
     return rows
 
 
+# T7: columns built when a model is trained or scored, not by this script. Each is classified here so
+# that every model input has a row in feature_metadata.csv (tests/test_feature_timing.py).
+MODEL_TIME_FEATURES = [
+    FeatureInfo(name, source, group, transformation, timing, "SAFE", note)
+    for name, source, group, transformation, timing, note in [
+        ("minutes_trend", "minutes_avg3,minutes_avg10", "model_time_enrich", "avg3 - avg10", "HISTORICAL_SHIFTED", "improved_models.enrich, from shifted history"),
+        ("points_trend", "points_avg3,points_avg10", "model_time_enrich", "avg3 - avg10", "HISTORICAL_SHIFTED", "improved_models.enrich, from shifted history"),
+        ("xG_per_observation", "xG_last5,games_available_last5", "model_time_enrich", "ratio", "HISTORICAL_SHIFTED", "improved_models.enrich, from shifted history"),
+        ("xA_per_observation", "xA_last5,games_available_last5", "model_time_enrich", "ratio", "HISTORICAL_SHIFTED", "improved_models.enrich, from shifted history"),
+        ("recent_60_rate", "games_60plus_last3,games_available_last5", "model_time_enrich", "ratio", "HISTORICAL_SHIFTED", "improved_models.enrich, from shifted history"),
+        ("attack_matchup", "team/opp goals per game before", "model_time_enrich", "mean", "PRE_MATCH", "improved_models.enrich, from prior team fixtures"),
+        ("defence_matchup", "team/opp goals per game before", "model_time_enrich", "mean", "PRE_MATCH", "improved_models.enrich, from prior team fixtures"),
+        *[(f"market_{name}", "football-data.co.uk Avg odds / deadline odds snapshot", "model_time_market", "implied from 1X2 and 2.5 goals odds",
+           "PRE_DEADLINE", "market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline")
+          for name in ("team_expected_goals", "opponent_expected_goals", "team_win_probability", "draw_probability",
+                       "opponent_win_probability", "clean_sheet_probability", "over25_probability", "goal_environment",
+                       "attack_delta", "defence_delta")],
+        ("base", "model prediction", "model_time_challenger", "base model prediction", "PRE_DEADLINE", "Challenger residuals: the base model's own prediction from safe inputs"),
+        ("dc90_last5", "defensive_contribution", "model_time_challenger", "shift(1), per 90 over last 5", "HISTORICAL_SHIFTED", "features_v2: earlier matches only"),
+        ("dc_rate5", "defensive_contribution", "model_time_challenger", "shift(1), threshold rate over last 5", "HISTORICAL_SHIFTED", "features_v2: earlier matches only"),
+        ("penalty_order", "role_history", "model_time_challenger", "role before the round", "PRE_DEADLINE", "features_v2: set-piece roles dated before the deadline"),
+        ("penalty_first", "role_history", "model_time_challenger", "role before the round", "PRE_DEADLINE", "features_v2: set-piece roles dated before the deadline"),
+        ("set_piece_first", "role_history", "model_time_challenger", "role before the round", "PRE_DEADLINE", "features_v2: set-piece roles dated before the deadline"),
+        ("price", "value / now_cost", "model_time_challenger", "deadline price", "AT_DEADLINE", "features_v2: value is the deadline price (T7)"),
+        ("net_transfers_rank", "transfers_balance / transfers_in_event - transfers_out_event", "model_time_challenger", "rank within round", "AT_DEADLINE", "crowd: deadline transfers (T7)"),
+        ("ownership_rank", "selected / selected_by_percent", "model_time_challenger", "rank within round", "AT_DEADLINE", "crowd: deadline ownership (T7)"),
+        ("price_rise", "value / cost_change_start", "model_time_challenger", "change since season start", "AT_DEADLINE", "crowd: deadline price (T7)"),
+        *[(f"prior_{name}_w", "previous season", "model_time_challenger", "previous-season rate times fade weight", "PRE_SEASON", "season_transfer: finished previous season")
+          for name in ("pts90", "min_share", "xgi90", "start_share", "ppg")],
+        ("new_player_w", "previous season", "model_time_challenger", "no previous season times fade weight", "PRE_SEASON", "season_transfer: finished previous season"),
+        ("weight", "GW", "model_time_challenger", "linear fade by round", "PRE_DEADLINE", "season_transfer: depends only on the round number"),
+    ]
+]
+MODEL_TIME_NAMES = {row.feature_name for row in MODEL_TIME_FEATURES}
+
+
 def build_feature_metadata(
     raw_columns: Iterable[str],
     engineered: list[FeatureInfo],
     team_metadata: list[FeatureInfo],
 ) -> pd.DataFrame:
     """Build one auditable metadata row for every output column."""
-    rows = raw_feature_metadata(raw_columns) + engineered + team_metadata
+    rows = raw_feature_metadata(raw_columns) + engineered + team_metadata + MODEL_TIME_FEATURES
     metadata = pd.DataFrame([row.__dict__ for row in rows])
     if metadata["feature_name"].duplicated().any():
         duplicates = metadata.loc[metadata["feature_name"].duplicated(), "feature_name"]
@@ -854,7 +892,7 @@ def main() -> None:
     metadata = build_feature_metadata(
         cleaned.columns, store.metadata, team_metadata
     )
-    if set(featured.columns) != set(metadata["feature_name"]):
+    if set(featured.columns) != set(metadata["feature_name"]) - MODEL_TIME_NAMES:
         missing_metadata = set(featured.columns).difference(metadata["feature_name"])
         raise AssertionError(f"Columns without metadata: {sorted(missing_metadata)}")
 

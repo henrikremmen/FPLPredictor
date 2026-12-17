@@ -111,7 +111,9 @@ def report(root: Path, now=None) -> dict:
     return quality
 
 
+EXPLORED_SEASON = "2025-26 was used before to choose the production recipe; confirmation comes only from 2026-27 rounds locked after a criterion was registered."  # T9
 LIMITATIONS = [
+    EXPLORED_SEASON,
     "Forecasts are expected points, not guarantees; one round says little about a model.",
     "Q10–Q90 come from three model quantiles per fixture with assumed tails and independent fixtures.",
     "Odds cover only the next one or two Gameweeks; later fixtures use the model without market data.",

@@ -34,6 +34,7 @@ import pandas as pd
 
 import criterion_v2
 from criterion_v3 import CRITERION_V3, detectable_effect
+from data_quality import EXPLORED_SEASON
 from decision_backtest import optimize_squad, synthetic_decisions, synthetic_summary
 import prospective_loop as loop
 from prospective_lock import digest, utc
@@ -369,7 +370,7 @@ def run(root: Path, refit: bool = True, now=None) -> Path:
                            "against": {ref: compare(m, d, ref) if len(m) else [] for ref in ("fpl_ep_next", "incumbent")}}
     summary = {"generated_at": datetime.now(timezone.utc).isoformat(), "protocol": PROTOCOL, "counts_in_criteria": False,
                "season": SEASON, "bootstrap": {k: CRITERION_V3[k] for k in ("seed", "resamples", "confidence")},
-               "explored_season_caveat": "2025-26 was used before to choose the recipe; confirmation comes only from 2026-27 rounds locked after registration.",
+               "explored_season_caveat": EXPLORED_SEASON,
                "sources": sources, "rounds": plan, "locked_rounds": locked}
     (output / "manifest.json").write_text(json.dumps({"protocol": PROTOCOL, "rounds": plan, "locked_rounds": locked},
                                                      indent=2, default=str))

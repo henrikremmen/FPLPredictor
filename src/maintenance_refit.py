@@ -36,6 +36,7 @@ def report(root: Path, name: str) -> dict:
     """Non-inferiority of ``name`` against ``incumbent``: v3 on locked rounds decides, the replay informs."""
     import prospective_loop
     from criterion_v3 import CRITERION_V3
+    from data_quality import EXPLORED_SEASON
     root = Path(root)
     spec = json.loads((root / CHALLENGERS / name / "challenger.json").read_text())
     v3 = prospective_loop.criterion_v3_section(root)
@@ -59,7 +60,8 @@ def report(root: Path, name: str) -> dict:
             "registered_at": spec["registered_at"], "current_season_gameweeks": spec.get("current_season_gameweeks"),
             "rule": CRITERION_V3["refit_rule"], "criterion_document": CRITERION_V3["document"],
             "criterion_document_sha256": v3["criterion_document_sha256"],
-            "locked_v3": locked, "replay_refit_recipe": replay, "passed": passed, "reason": reason}
+            "locked_v3": locked, "replay_refit_recipe": replay, "passed": passed, "reason": reason,
+            "explored_season_caveat": EXPLORED_SEASON}
 
 
 def train(root: Path, features_dir: Path, name: str | None = None) -> Path:

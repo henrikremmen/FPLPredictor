@@ -39,7 +39,7 @@ recoveries,recoveries,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Curr
 red_cards,red_cards,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
 round,round,identifier_metadata,raw/renamed,IDENTIFIER,REVIEW,"Use for grouping, joins, or reporting; not as an unexamined numeric feature"
 saves,saves,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
-selected,selected,market,raw snapshot,UNKNOWN,REVIEW,Exact pre/post-deadline collection timing is not guaranteed
+selected,selected,market,raw snapshot,AT_DEADLINE,SAFE,"Set at the round's deadline: in 2026-27 value equals the pre-deadline now_cost for every player in GW5, 8, 10 and 12, and transfers_in correlates 0.999 with transfers before the deadline (T7, docs/phaseN5_2026-12-10.md)"
 tackled,tackled,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
 tackles,tackles,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
 target_missed,target_missed,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
@@ -47,16 +47,16 @@ team_a_score,team_a_score,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,
 team_h_score,team_h_score,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
 threat,threat,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
 total_points,total_points,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
-transfers_balance,transfers_balance,market,raw snapshot,UNKNOWN,REVIEW,Exact pre/post-deadline collection timing is not guaranteed
-transfers_in,transfers_in,market,raw snapshot,UNKNOWN,REVIEW,Exact pre/post-deadline collection timing is not guaranteed
-transfers_out,transfers_out,market,raw snapshot,UNKNOWN,REVIEW,Exact pre/post-deadline collection timing is not guaranteed
-value,value,market,raw snapshot,UNKNOWN,REVIEW,Exact pre/post-deadline collection timing is not guaranteed
-was_home,was_home,identifier_metadata,raw/renamed,IDENTIFIER,REVIEW,"Use for grouping, joins, or reporting; not as an unexamined numeric feature"
+transfers_balance,transfers_balance,market,raw snapshot,AT_DEADLINE,SAFE,"Set at the round's deadline: in 2026-27 value equals the pre-deadline now_cost for every player in GW5, 8, 10 and 12, and transfers_in correlates 0.999 with transfers before the deadline (T7, docs/phaseN5_2026-12-10.md)"
+transfers_in,transfers_in,market,raw snapshot,AT_DEADLINE,SAFE,"Set at the round's deadline: in 2026-27 value equals the pre-deadline now_cost for every player in GW5, 8, 10 and 12, and transfers_in correlates 0.999 with transfers before the deadline (T7, docs/phaseN5_2026-12-10.md)"
+transfers_out,transfers_out,market,raw snapshot,AT_DEADLINE,SAFE,"Set at the round's deadline: in 2026-27 value equals the pre-deadline now_cost for every player in GW5, 8, 10 and 12, and transfers_in correlates 0.999 with transfers before the deadline (T7, docs/phaseN5_2026-12-10.md)"
+value,value,market,raw snapshot,AT_DEADLINE,SAFE,"Set at the round's deadline: in 2026-27 value equals the pre-deadline now_cost for every player in GW5, 8, 10 and 12, and transfers_in correlates 0.999 with transfers before the deadline (T7, docs/phaseN5_2026-12-10.md)"
+was_home,was_home,fixture_list,raw,PRE_DEADLINE,SAFE,Known from the player registry and fixture list before the deadline (T7)
 winning_goals,winning_goals,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
 yellow_cards,yellow_cards,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
 GW,GW,identifier_metadata,raw/renamed,IDENTIFIER,REVIEW,"Use for grouping, joins, or reporting; not as an unexamined numeric feature"
 season,season_x,identifier_metadata,raw/renamed,IDENTIFIER,REVIEW,"Renamed from season_x; Use for grouping, joins, or reporting; not as an unexamined numeric feature"
-position,position,identifier_metadata,raw/renamed,IDENTIFIER,REVIEW,"Use for grouping, joins, or reporting; not as an unexamined numeric feature"
+position,position,fixture_list,raw,PRE_DEADLINE,SAFE,Known from the player registry and fixture list before the deadline (T7)
 team,team,identifier_metadata,raw/renamed,IDENTIFIER,REVIEW,"Use for grouping, joins, or reporting; not as an unexamined numeric feature"
 xP,xP,fpl_expected_points,raw,UNKNOWN,UNSAFE_LEAKAGE,README warns scraper may record ep_this after the match
 expected_assists,expected_assists,current_fixture_outcome,raw,POST_MATCH,UNSAFE_LEAKAGE,Current fixture outcome; preserve but never use directly as predictor
@@ -84,7 +84,7 @@ points_before_match,points_before_match,team,raw pre-match cumulative,PRE_MATCH,
 team_goals_scored_before_match,team_goals_scored_before_match,team,raw pre-match cumulative,PRE_MATCH,SAFE,Validated against prior team fixture in expanded source
 team_goals_conceded_before_match,team_goals_conceded_before_match,team,raw pre-match cumulative,PRE_MATCH,SAFE,Validated against prior team fixture in expanded source
 team_goals_diff_before_match,team_goals_diff_before_match,team,raw pre-match cumulative,PRE_MATCH,SAFE,Validated against prior team fixture in expanded source
-price_m,price_m,market,raw snapshot,UNKNOWN,REVIEW,Exact pre/post-deadline collection timing is not guaranteed
+price_m,price_m,market,raw snapshot,AT_DEADLINE,SAFE,"Set at the round's deadline: in 2026-27 value equals the pre-deadline now_cost for every player in GW5, 8, 10 and 12, and transfers_in correlates 0.999 with transfers before the deadline (T7, docs/phaseN5_2026-12-10.md)"
 target_points,total_points,target,copy,POST_MATCH,UNSAFE_LEAKAGE,Model target
 minutes_last1,minutes,playing_time,shift(1),HISTORICAL_SHIFTED,SAFE,
 games_available_last3,fixture,sample_size,"count of prior fixture observations, capped at 3",HISTORICAL_SHIFTED,SAFE,
@@ -263,31 +263,31 @@ goals_minus_xG_last10,"goals_scored,expected_goals",finishing,goals_last10 - xG_
 assists_minus_xA_last10,"assists,expected_assists",finishing,assists_last10 - xA_last10,HISTORICAL_SHIFTED,SAFE,
 xGI_minus_returns_last10,"expected_goal_involvements,goals_scored,assists",finishing,xGI_last10 - goals_last10 - assists_last10,HISTORICAL_SHIFTED,SAFE,
 goal_conversion_proxy_last10,"goals_scored,target_missed",finishing,"goals / (goals + target_missed); proxy, not true shot conversion",HISTORICAL_SHIFTED,SAFE,target_missed is not a complete shots denominator
-selected_last1,selected,market,shift(1),HISTORICAL_SHIFTED,REVIEW,FPL snapshot collection timing is not guaranteed pre-deadline
-selected_change,selected,market,current selected - shifted selected,UNKNOWN,REVIEW,Uses current-row snapshot with uncertain timing
-selected_last3,selected,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-selected_last5,selected,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-selected_last10,selected,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-transfers_in_last1,transfers_in,market,shift(1),HISTORICAL_SHIFTED,REVIEW,FPL snapshot collection timing is not guaranteed pre-deadline
-transfers_in_change,transfers_in,market,current transfers_in - shifted transfers_in,UNKNOWN,REVIEW,Uses current-row snapshot with uncertain timing
-transfers_in_last3,transfers_in,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-transfers_in_last5,transfers_in,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-transfers_in_last10,transfers_in,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-transfers_out_last1,transfers_out,market,shift(1),HISTORICAL_SHIFTED,REVIEW,FPL snapshot collection timing is not guaranteed pre-deadline
-transfers_out_change,transfers_out,market,current transfers_out - shifted transfers_out,UNKNOWN,REVIEW,Uses current-row snapshot with uncertain timing
-transfers_out_last3,transfers_out,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-transfers_out_last5,transfers_out,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-transfers_out_last10,transfers_out,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-transfer_balance_last1,transfers_balance,market,shift(1),HISTORICAL_SHIFTED,REVIEW,FPL snapshot collection timing is not guaranteed pre-deadline
-transfer_balance_change,transfers_balance,market,current transfers_balance - shifted transfers_balance,UNKNOWN,REVIEW,Uses current-row snapshot with uncertain timing
-transfer_balance_last3,transfers_balance,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-transfer_balance_last5,transfers_balance,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-transfer_balance_last10,transfers_balance,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-price_last1,value,market,shift(1),HISTORICAL_SHIFTED,REVIEW,FPL snapshot collection timing is not guaranteed pre-deadline
-price_change,value,market,current value - shifted value,UNKNOWN,REVIEW,Uses current-row snapshot with uncertain timing
-price_last3,value,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-price_last5,value,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
-price_last10,value,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Historical snapshot timing remains uncertain
+selected_last1,selected,market,shift(1),HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+selected_change,selected,market,current selected - shifted selected,AT_DEADLINE,SAFE,This round's deadline value minus the last one (T7)
+selected_last3,selected,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+selected_last5,selected,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+selected_last10,selected,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfers_in_last1,transfers_in,market,shift(1),HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfers_in_change,transfers_in,market,current transfers_in - shifted transfers_in,AT_DEADLINE,SAFE,This round's deadline value minus the last one (T7)
+transfers_in_last3,transfers_in,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfers_in_last5,transfers_in,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfers_in_last10,transfers_in,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfers_out_last1,transfers_out,market,shift(1),HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfers_out_change,transfers_out,market,current transfers_out - shifted transfers_out,AT_DEADLINE,SAFE,This round's deadline value minus the last one (T7)
+transfers_out_last3,transfers_out,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfers_out_last5,transfers_out,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfers_out_last10,transfers_out,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfer_balance_last1,transfers_balance,market,shift(1),HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfer_balance_change,transfers_balance,market,current transfers_balance - shifted transfers_balance,AT_DEADLINE,SAFE,This round's deadline value minus the last one (T7)
+transfer_balance_last3,transfers_balance,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfer_balance_last5,transfers_balance,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+transfer_balance_last10,transfers_balance,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+price_last1,value,market,shift(1),HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+price_change,value,market,current value - shifted value,AT_DEADLINE,SAFE,This round's deadline value minus the last one (T7)
+price_last3,value,market,"shift(1), rolling(3).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+price_last5,value,market,"shift(1), rolling(5).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
+price_last10,value,market,"shift(1), rolling(10).sum(min_periods=1)",HISTORICAL_SHIFTED,SAFE,Earlier rounds' deadline values (T7)
 xP_last1,xP,fpl_expected_points,shift(1),HISTORICAL_SHIFTED,REVIEW,Repository README warns xP may have been recorded post-match
 xP_avg3,xP,fpl_expected_points,"shift(1), rolling(3).mean(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Shifted but source collection timing is uncertain
 xP_avg5,xP,fpl_expected_points,"shift(1), rolling(5).mean(min_periods=1)",HISTORICAL_SHIFTED,REVIEW,Shifted but source collection timing is uncertain
@@ -503,3 +503,37 @@ team_defence_vs_opp_attack,team and opponent features,matchup,opponent goals-for
 recent_form_difference_3,team and opponent features,matchup,team points last3 - opponent points last3,PRE_MATCH,SAFE,
 recent_form_difference_5,team and opponent features,matchup,team points last5 - opponent points last5,PRE_MATCH,SAFE,
 recent_goal_difference_5,team and opponent features,matchup,team goal difference last5 - opponent last5,PRE_MATCH,SAFE,
+minutes_trend,"minutes_avg3,minutes_avg10",model_time_enrich,avg3 - avg10,HISTORICAL_SHIFTED,SAFE,"improved_models.enrich, from shifted history"
+points_trend,"points_avg3,points_avg10",model_time_enrich,avg3 - avg10,HISTORICAL_SHIFTED,SAFE,"improved_models.enrich, from shifted history"
+xG_per_observation,"xG_last5,games_available_last5",model_time_enrich,ratio,HISTORICAL_SHIFTED,SAFE,"improved_models.enrich, from shifted history"
+xA_per_observation,"xA_last5,games_available_last5",model_time_enrich,ratio,HISTORICAL_SHIFTED,SAFE,"improved_models.enrich, from shifted history"
+recent_60_rate,"games_60plus_last3,games_available_last5",model_time_enrich,ratio,HISTORICAL_SHIFTED,SAFE,"improved_models.enrich, from shifted history"
+attack_matchup,team/opp goals per game before,model_time_enrich,mean,PRE_MATCH,SAFE,"improved_models.enrich, from prior team fixtures"
+defence_matchup,team/opp goals per game before,model_time_enrich,mean,PRE_MATCH,SAFE,"improved_models.enrich, from prior team fixtures"
+market_team_expected_goals,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+market_opponent_expected_goals,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+market_team_win_probability,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+market_draw_probability,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+market_opponent_win_probability,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+market_clean_sheet_probability,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+market_over25_probability,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+market_goal_environment,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+market_attack_delta,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+market_defence_delta,football-data.co.uk Avg odds / deadline odds snapshot,model_time_market,implied from 1X2 and 2.5 goals odds,PRE_DEADLINE,SAFE,"market_models: historical rows use the earlier pre-closing Avg columns, live rows the odds captured before the deadline"
+base,model prediction,model_time_challenger,base model prediction,PRE_DEADLINE,SAFE,Challenger residuals: the base model's own prediction from safe inputs
+dc90_last5,defensive_contribution,model_time_challenger,"shift(1), per 90 over last 5",HISTORICAL_SHIFTED,SAFE,features_v2: earlier matches only
+dc_rate5,defensive_contribution,model_time_challenger,"shift(1), threshold rate over last 5",HISTORICAL_SHIFTED,SAFE,features_v2: earlier matches only
+penalty_order,role_history,model_time_challenger,role before the round,PRE_DEADLINE,SAFE,features_v2: set-piece roles dated before the deadline
+penalty_first,role_history,model_time_challenger,role before the round,PRE_DEADLINE,SAFE,features_v2: set-piece roles dated before the deadline
+set_piece_first,role_history,model_time_challenger,role before the round,PRE_DEADLINE,SAFE,features_v2: set-piece roles dated before the deadline
+price,value / now_cost,model_time_challenger,deadline price,AT_DEADLINE,SAFE,features_v2: value is the deadline price (T7)
+net_transfers_rank,transfers_balance / transfers_in_event - transfers_out_event,model_time_challenger,rank within round,AT_DEADLINE,SAFE,crowd: deadline transfers (T7)
+ownership_rank,selected / selected_by_percent,model_time_challenger,rank within round,AT_DEADLINE,SAFE,crowd: deadline ownership (T7)
+price_rise,value / cost_change_start,model_time_challenger,change since season start,AT_DEADLINE,SAFE,crowd: deadline price (T7)
+prior_pts90_w,previous season,model_time_challenger,previous-season rate times fade weight,PRE_SEASON,SAFE,season_transfer: finished previous season
+prior_min_share_w,previous season,model_time_challenger,previous-season rate times fade weight,PRE_SEASON,SAFE,season_transfer: finished previous season
+prior_xgi90_w,previous season,model_time_challenger,previous-season rate times fade weight,PRE_SEASON,SAFE,season_transfer: finished previous season
+prior_start_share_w,previous season,model_time_challenger,previous-season rate times fade weight,PRE_SEASON,SAFE,season_transfer: finished previous season
+prior_ppg_w,previous season,model_time_challenger,previous-season rate times fade weight,PRE_SEASON,SAFE,season_transfer: finished previous season
+new_player_w,previous season,model_time_challenger,no previous season times fade weight,PRE_SEASON,SAFE,season_transfer: finished previous season
+weight,GW,model_time_challenger,linear fade by round,PRE_DEADLINE,SAFE,season_transfer: depends only on the round number

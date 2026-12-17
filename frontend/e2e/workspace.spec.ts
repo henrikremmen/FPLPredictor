@@ -38,7 +38,7 @@ const modelCard = { generated_at: '2026-11-06T15:00:00Z', production: { model_pa
   leaderboard: [{ model: 'incumbent', rounds_shown: 2, rounds_counted: 1, team_points_diff_mean: 0, team_points_diff_ci: null, weekly_MAE_mean: 1.14, weekly_MAE_diff_mean: 0, brier_60plus_mean: .102, interval_coverage_mean: .871, criterion_met: false },
     { model: 'refit_20261022', rounds_shown: 1, rounds_counted: 1, team_points_diff_mean: 5, team_points_diff_ci: null, weekly_MAE_mean: 1.15, weekly_MAE_diff_mean: .01, brier_60plus_mean: .108, interval_coverage_mean: .886, criterion_met: false }],
   criterion_v2: [], calibration: { brier_60plus: .102, interval_coverage: .871, interval_nominal: .8, minutes_recalibration: { rounds: 2, needed: 6 } },
-  limitations: ['Odds cover only the next one or two Gameweeks; later fixtures use the model without market data.'],
+  limitations: ['2025-26 was used before to choose the production recipe; confirmation comes only from 2026-27 rounds locked after a criterion was registered.', 'Odds cover only the next one or two Gameweeks; later fixtures use the model without market data.'],
   data_quality: { generated_at: '2026-11-06T15:00:00Z', fpl_data: { checkout: true, latest_snapshot_at: '2026-11-06T14:55:00Z', age_hours: 1, stale: false, exported_rounds: [8, 9], alert_hours: 36 },
     capture: { capture: 'c', age_hours: 1, odds_coverage: { '10': 1, '11': 1, '12': 0 }, market_fallback_share: .75, sources: {} },
     code_coverage: { players: 670, with_history: 534, share: .797 }, understat: 'research only', missed_locks: [9], last_evaluated_round: 8,
@@ -544,6 +544,7 @@ test('model card: data quality first, locked rounds with counts, no claim of sup
   await expect(card.getByText('1 of 8 counted (v1) · 0 of 8 (v2)')).toBeVisible();
   await expect(card.getByRole('row', { name: /Production \(incumbent\)/ }).first()).toContainText('87%');
   await expect(card.getByRole('heading', { name: "Against FPL's own forecast" })).toBeVisible();  // E8 skill ladder
+  await expect(card.getByText('2025-26 was used before to choose the production recipe; confirmation comes only from 2026-27 rounds locked after a criterion was registered.')).toBeVisible();  // T9
   await expect(card.getByRole('row', { name: /last5/ })).toContainText('-0.92');
   await expect(card.getByRole('row', { name: /last5/ })).toContainText('-2.18 to +0.26');
   await expect(card.getByText(/never locked: GW9/)).toBeVisible();

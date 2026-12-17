@@ -561,7 +561,7 @@ def leaderboard(root: Path) -> dict:
     (output / "leaderboard.md").write_text(
         f"# Prospective leaderboard\n\nGenerated {result['generated_at']}. Criterion v{CRITERION['version']} "
         f"({CRITERION['document']}); only `{CRITERION['protocol']}` rounds count. "
-        "The loop never changes the production model.\n\n" + "\n".join(lines) + "\n\n"
+        "The loop never changes the production model. 2025-26 was used before to choose the production recipe; confirmation comes only from 2026-27 rounds locked after a criterion was registered.\n\n" + "\n".join(lines) + "\n\n"
         + secondary_table(result["models"]) + "\n".join(_v2_lines(result["criterion_v2"])) + "\n"
         + "\n".join(_v3_lines(result["criterion_v3"])) + "\n" + "\n".join(_ladder_lines(result["skill_ladder"])) + "\n" +
         f"Playing-time calibration (M7): {result['minutes_calibration']['rounds']} of "

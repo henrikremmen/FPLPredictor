@@ -153,6 +153,7 @@ class LadderTest(unittest.TestCase):
             prospective_loop.leaderboard(root)
             text = (root / "artifacts/prospective_eval/leaderboard.md").read_text()
             self.assertIn("## Skill ladder (E8; diagnostics, never counted)", text)
+            self.assertIn("2025-26 was used before", text.splitlines()[2])  # T9 at the top of the leaderboard
             self.assertIn("| incumbent | 8 | +1.50 | -1.00 … +4.00 | -0.200 | -0.300 … -0.100 |", text)
             self.assertEqual(model_card(root)["skill_ladder"]["reference"], "fpl_ep_next")
 

@@ -64,6 +64,8 @@ class ModelCardTest(unittest.TestCase):
             card = model_card(Path(tmp))
             self.assertEqual(card["rounds"], {"shown": 0, "counted_v1": 0, "counted_v2": 0, "counted_v3": 0, "needed": 8})
             self.assertIsNone(card["skill_ladder"])
+            self.assertIn("2025-26 was used before", card["limitations"][0])  # T9
+            self.assertIn("2026-27 rounds locked after", card["limitations"][0])
             self.assertEqual(card["leaderboard"], [])
             self.assertIn("pre-registered criterion", card["claim"])
             self.assertTrue(card["limitations"])

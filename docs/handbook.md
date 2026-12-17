@@ -734,6 +734,13 @@ The locked loop rounds are scored the same way. The leaderboard and the model
 card show the **skill ladder**: points per round against `ep_next` with a 95%
 interval. The old decision gate in `./update.sh retrain` is unchanged.
 
+**Feature timing** (plan T7, T9). `tests/test_feature_timing.py` fails if a
+column the production model or an active challenger reads is not `SAFE` in
+`data/processed/feature_metadata.csv`. Columns built at training or scoring time
+are classified in `build_features.MODEL_TIME_FEATURES`. The model card, the
+leaderboard and the replay reports say that 2025-26 was used before and that
+confirmation comes only from 2026-27 rounds locked after registration.
+
 **Intervals and big scorers on the replay** (plan M25, M24; diagnostics):
 `.venv/bin/python src/uncertainty_replay.py` after `replay.py`. It tests a
 per-position, per-availability rescaling of Q10 and Q90 fitted only on earlier
