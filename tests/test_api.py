@@ -494,7 +494,7 @@ class LoopEndpointTests(unittest.TestCase):
 
 
 class AutoLockTests(unittest.TestCase):
-    """M16: a refresh inside the lock window also locks the round, and never fails the refresh."""
+    """Every refresh before a deadline saves the round, and never fails the refresh."""
 
     def run_lock(self, status, job_state="idle"):
         job = api.BackgroundJob(lambda: {"locked": "loop_gw11_x"}, "loop run", min_interval=0)
@@ -506,11 +506,12 @@ class AutoLockTests(unittest.TestCase):
                 settle(job)
         return job.snapshot()
 
-    def test_locks_only_an_open_unlocked_window(self):
+    def test_every_refresh_saves_while_there_is_a_deadline_ahead(self):
         base = {"event": 11, "window_open": True, "locked": False}
         self.assertEqual(self.run_lock(base)["result"], {"locked": "loop_gw11_x"})
-        self.assertIsNone(self.run_lock({**base, "locked": True})["started_at"])
-        self.assertIsNone(self.run_lock({**base, "window_open": False})["started_at"])
+        for state in ({"locked": True}, {"window_open": False}):  # already locked, or days before the deadline
+            self.assertEqual(self.run_lock({**base, **state})["result"], {"locked": "loop_gw11_x"})
+        self.assertIsNone(self.run_lock({**base, "event": None})["started_at"])
         self.assertIsNone(self.run_lock(base, job_state="running")["started_at"])  # busy: no second start
 
     def test_a_failing_status_never_fails_the_refresh(self):

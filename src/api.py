@@ -690,7 +690,7 @@ def _refresh_and_lock():
 
 REFRESH_JOB = BackgroundJob(_refresh_and_lock, "forecast update")
 TOP_JOB = BackgroundJob(lambda: top_managers.collect(ROOT), "top-manager update")
-# Still manual: nothing schedules it. The loop itself refuses a second lock of the same round (plan O2).
+# Still manual: nothing schedules it. Each refresh runs it (_lock_if_due).
 LOOP_JOB = BackgroundJob(lambda: prospective_loop.auto(ROOT), "prospective loop run", min_interval=0)
 
 
@@ -767,10 +767,7 @@ def refresh_team(session_id: str) -> dict:
 
 
 def _loop_events() -> list[dict]:
-    found = prospective_loop.captures(ROOT)
-    if not found:
-        return []
-    return prospective_loop._gz(found[-1][0] / "bootstrap.json.gz")["events"]
+    return prospective_loop.latest_events(ROOT)
 
 
 def _loop_status() -> dict:
@@ -779,12 +776,12 @@ def _loop_status() -> dict:
 
 
 def _lock_if_due() -> None:
-    """M16: a refresh inside the lock window also locks the round; the loop refuses a second lock."""
+    """Every refresh before a deadline also saves the round's forecasts; the last one saved is the one that counts."""
     try:
         current = _loop_status()
-        if current["window_open"] and not current["locked"] and current["job"]["state"] != "running":
+        if current["event"] is not None and current["job"]["state"] != "running":
             LOOP_JOB.start()
-    except Exception as exc:  # the forecast is saved either way; the lock banner still offers the lock
+    except Exception as exc:  # the forecast is saved either way; the next refresh tries again
         print(f"Automatic lock skipped: {exc}")
 
 

@@ -700,7 +700,13 @@ export interface LoopStatus {
   window_open: boolean;
   locked: boolean;
   lock_bundle: string | null;
+  /** O6: a loop-early-v1 bundle for the next round (counts in criterion v3 only). */
+  early_bundle?: string | null;
   missed_locks: number[];
+  /** Passed rounds with only an early bundle. */
+  early_only?: number[];
+  /** O7: the same line `update.sh` ends with. */
+  status_line?: string;
   window_hours: number;
   command: string;
   job: { state: "idle" | "running" | "complete" | "failed"; error: string | null; result: Record<string, unknown> | null; elapsed_seconds: number };
@@ -723,13 +729,24 @@ export interface DataQuality {
 export interface ModelCard {
   generated_at: string | null;
   production: { model_path: string | null; model_family: string | null; caveat: string | null };
-  rounds: { shown: number; counted_v1: number; counted_v2: number; needed: number };
+  rounds: { shown: number; counted_v1: number; counted_v2: number; counted_v3?: number; needed: number };
   leaderboard: Array<{ model: string; rounds_shown: number; rounds_counted: number; team_points_diff_mean: number | null; team_points_diff_ci: [number, number] | null; weekly_MAE_mean: number | null; weekly_MAE_diff_mean: number | null; brier_60plus_mean: number | null; interval_coverage_mean: number | null; criterion_met: boolean }>;
   criterion_v2: Array<{ model: string; role: string; rounds: number; mae_diff_mean: number | null; mae_diff_ci: [number, number] | null; criterion_met: boolean }>;
   calibration: { brier_60plus: number | null; interval_coverage: number | null; interval_nominal: number; minutes_recalibration: { rounds: number; needed: number } | null };
+  /** E8: each model against FPL's ep_next per round, from the newest replay (diagnostics, never counted). */
+  skill_ladder?: SkillLadder | null;
   claim: string;
   limitations: string[];
   data_quality: DataQuality;
+}
+
+export interface SkillLadderRow { model: string; rounds: number; points_diff_mean: number | null; points_ci: [number, number] | null; mae_diff_mean: number | null; mae_diff_ci: [number, number] | null }
+export interface SkillLadder {
+  replay_folder: string;
+  generated_at: string;
+  reference: string;
+  explored_season_caveat: string | null;
+  sources: Partial<Record<"locked" | "replay", { rounds: string[]; rows: SkillLadderRow[] }>>;
 }
 
 export interface HealthResponse {

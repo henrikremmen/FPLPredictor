@@ -46,6 +46,18 @@ export function ModelCardView() {
       </table></div>
     </div>
 
+    {card.skill_ladder && <div className="panel">
+      <div className="section-title"><h2>Against FPL's own forecast</h2><span className="legend">diagnostics, never counted</span></div>
+      <p className="section-copy">Points per round over 300 synthetic squads (best free transfer, XI and captain) compared with FPL's ep_next, with a 95% interval. Positive is better. Replayed rounds use the observation from before each deadline.</p>
+      <div className="analytics-table-wrap"><table className="analytics-table">
+        <thead><tr><th scope="col">Rounds</th><th scope="col">Model</th><th scope="col">Rounds</th><th scope="col">Points vs ep_next</th><th scope="col">95% interval</th></tr></thead>
+        <tbody>{(["locked", "replay"] as const).flatMap(source => (card.skill_ladder?.sources[source]?.rows ?? []).map(row => <tr key={`${source}-${row.model}`}>
+          <td>{source === "locked" ? "Locked" : "Replayed"}</td>
+          <th scope="row">{row.model === "incumbent" ? "Production (incumbent)" : row.model}</th><td>{row.rounds}</td>
+          <td>{signed(row.points_diff_mean)}</td><td>{row.points_ci ? `${signed(row.points_ci[0])} to ${signed(row.points_ci[1])}` : "–"}</td></tr>))}</tbody>
+      </table></div>
+    </div>}
+
     <div className="panel">
       <div className="section-title"><h2>Calibration and limits</h2></div>
       <dl className="fact-list">

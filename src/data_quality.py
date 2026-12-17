@@ -111,7 +111,9 @@ def report(root: Path, now=None) -> dict:
     return quality
 
 
+EXPLORED_SEASON = "2025-26 was used before to choose the production recipe; confirmation comes only from 2026-27 rounds locked after a criterion was registered."  # T9
 LIMITATIONS = [
+    EXPLORED_SEASON,
     "Forecasts are expected points, not guarantees; one round says little about a model.",
     "Q10–Q90 come from three model quantiles per fixture with assumed tails and independent fixtures.",
     "Odds cover only the next one or two Gameweeks; later fixtures use the model without market data.",
@@ -139,6 +141,7 @@ def model_card(root: Path, now=None) -> dict:
                        "caveat": production.get("model_caveat")},
         "rounds": {"shown": reference.get("rounds_shown", 0), "counted_v1": reference.get("rounds_counted", 0),
                    "counted_v2": max((r["rounds"] for r in v2.get("counted", [])), default=0),
+                   "counted_v3": max((r["rounds"] for r in board.get("criterion_v3", {}).get("counted", [])), default=0),
                    "needed": prospective_loop.CRITERION["min_rounds"]},
         "leaderboard": [{key: row.get(key) for key in (
             "model", "rounds_shown", "rounds_counted", "team_points_diff_mean", "team_points_diff_ci",
@@ -149,6 +152,7 @@ def model_card(root: Path, now=None) -> dict:
         "calibration": {"brier_60plus": reference.get("brier_60plus_mean"),
                         "interval_coverage": reference.get("interval_coverage_mean"), "interval_nominal": 0.8,
                         "minutes_recalibration": board.get("minutes_calibration")},
+        "skill_ladder": board.get("skill_ladder"),  # E8: against FPL's ep_next, diagnostics
         "claim": "No model is declared better until a pre-registered criterion is met.",
         "limitations": LIMITATIONS,
         "data_quality": report(root, now),

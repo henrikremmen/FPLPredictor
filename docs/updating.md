@@ -35,29 +35,44 @@ The steps run in this order, and each prints `== <name>` in the terminal:
    new model.
 3. **Forecast:** `capture_fpl.py` fetches prices, injuries and fixtures and
    makes a new forecast. The same as **Refresh forecast** in the app.
-4. **Prospective loop:** `prospective_loop.py auto` locks the round when the
-   deadline is less than 30 hours away and evaluates rounds FPL has checked. It
-   reuses the forecast from step 3. **Refresh forecast** in the app starts this lock by
-   itself when the window is open and the round is not locked yet.
+4. **Prospective loop:** `prospective_loop.py auto` saves the forecasts from step 3
+   for the model comparison and evaluates rounds FPL has checked. Every update is
+   saved, whenever you run it, and **the last one before the deadline counts**
+   (criterion v3). **Refresh forecast** in the app does the same. There is no time
+   to remember. The first update in the last 30 hours is also the round's one lock
+   for the older criteria v1 and v2, which do not count other updates.
 5. **Top managers:** `top_managers.py collect` fetches what the top 100,
    legacy, top 1% and YouTuber managers fielded in the latest round.
 
+After `Done.` the script prints one **lock status** line (`prospective_loop.py status`):
+when the next round was last saved, its deadline and which rounds were lost.
+This week in the app shows the same line.
+
 Retraining is not needed every week. Run it when several new rounds have been
 added since the last time, for example every few weeks.
+
+A retrain also trains a maintenance refit challenger, `refit_<date>`. It never
+replaces the production model by itself: `src/maintenance_refit.py promote`
+refuses until criterion v3's refit rule is met on at least four locked rounds.
+
+The skill ladder on **History → Model and data** (how each model does against
+FPL's own forecast) comes from `src/replay.py`, which is not part of
+`update.sh` (about ten minutes). Run it after a few new evaluated rounds.
 
 ## When to run it
 
 | When | What happens | What update.sh does |
 |---|---|---|
 | Every day after 02:30 UTC | FPL price changes are done | Daily snapshot |
-| 30 hours before the deadline | The lock window opens | Locks the round in the prospective loop |
+| Any time before the deadline | The round is open | Saves the round for the model comparison; the last update counts |
+| 30 hours before the deadline | Criteria v1 and v2 start counting | The first update from here is also the v1 and v2 lock |
 | 24, 6 and 1 hours before the deadline | Deadline checkpoints | Snapshot. These cannot be fetched afterwards |
 | Right before the deadline | Last chance to decide | Fresh forecast with the latest news |
 | After the deadline | FPL moves to the next round | Forecast for the new round, top-manager squads |
 | When FPL marks a round `finished` and `data_checked` | The round's data is final | Round export and evaluation |
 
-In practice: run it before the deadline (within 30 hours, and again right
-before you decide) and after the deadline. A missed day only loses that day's
+In practice: run it whenever you want to check your team, ideally right before
+you decide, and after the deadline. A missed day only loses that day's
 snapshot; finished rounds can always be fetched later.
 
 ## What in the app needs an update
@@ -73,7 +88,7 @@ FPL moves on, **Load team** stops until you update.
 | Scenarios and player details | Forecast (step 3) | As above | As above |
 | Ask Claude | Forecast (step 3) | As above | Answers from the old forecast |
 | Changes since last time | The two latest forecasts | Every time the forecast is updated | Shows changes from an older forecast |
-| Leaderboard and model card | Lock (step 4) | Within 30 hours before the deadline | The round does not count in the model comparison. Advice is not affected |
+| Leaderboard and model card | Saved rounds (step 4) | Once, any time before the deadline | The round does not count in the model comparison. Advice is not affected |
 | Top managers: top 100, legacy, top 1%, YouTubers | `top_managers.py collect` (step 5) | After the deadline | Shows the previous round, or nothing |
 | Copy check | **Update** under History → Top managers | After the deadline | Missing. Not part of `update.sh`, because it needs your team ID |
 | Data quality and training | Own data (step 1) | At least once a day | The app warns when the latest snapshot is over 36 hours old. Training misses new rounds |

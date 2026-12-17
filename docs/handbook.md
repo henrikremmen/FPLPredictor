@@ -531,8 +531,9 @@ not implemented. Individual international minutes and travel are not modelled.
 ### Own data repository (fpl-data)
 
 vaastav stopped weekly updates after 2024-25, so current seasons come from our
-own collection in `fpl-data/` (a clone of the private repository
-`henrikremmen/fpl-data`). The collector runs locally, on demand, and decides
+own collection in `fpl-data/`, built from an empty folder by `src/fpl_collect.py`
+(the original is the private repository `henrikremmen/fpl-data`; see
+[setup](../SETUP.md)). The collector runs locally, on demand, and decides
 from the files already there what is due:
 
 - a light snapshot (bootstrap, fixtures, event status, set-piece notes) once a
@@ -565,7 +566,7 @@ The collector source is `src/fpl_collect.py`; `fpl-data/collector/` holds
 copies, and the test suite fails if they drift.
 
 ```bash
-git clone https://github.com/henrikremmen/fpl-data.git fpl-data   # once, ignored by Git
+mkdir fpl-data                                                      # once, ignored by Git (the owner clones the private henrikremmen/fpl-data)
 cp src/fpl_collect.py src/data_contract.py fpl-data/collector/      # after changing either file
 .venv/bin/python src/fpl_collect.py --data-root fpl-data export --xp-snapshots data/raw/live_fpl
 ```
@@ -684,6 +685,73 @@ with Holm. The leaderboard shows v1 and v2 side by side, plus a secondary
 measure where each model picks XI and captain in 300 ownership-weighted legal
 squads.
 
+**Saved updates and criterion v3** (plan O6, O7, E5; 10 December 2026, widened
+17 December). Every `auto` run before the deadline with a newer forecast than the
+last saved one saves a bundle on the same rows for every model. The first one
+inside the 30-hour window is the round's single `loop-v1` lock in
+`artifacts/prospective/`; all others go to `artifacts/prospective_early/`. Only
+the newest of those is evaluated, into `artifacts/prospective_eval_early/`, and
+they never count in v1 or v2. v3 reports a bundle saved more than 30 hours before
+the deadline as `loop-early-v1` and later ones as `loop-v1`. The v3 rule itself
+("the last one locked before the deadline") is unchanged, and the widening was
+made before any GW16 outcome existed.
+[Criterion v3](prospective_criterion_v3_2026-12-10.md) (`src/criterion_v3.py`)
+counts both types from GW16, one bundle per round (the last before the
+deadline), with v2's cohort and statistics. It adds a non-inferiority rule for a
+maintenance refit (`refit_*`): at least 4 rounds, upper 95% bound of Δ MAE below
++0.010 and Δ pinball below +0.002. The leaderboard shows v1, v2 and v3 and the
+bundle type per round. `prospective_loop.py status` prints one lock-status line;
+`update.sh` ends with it and This week shows it (`status_line` in
+`GET /api/loop/status`).
+
+**Maintenance refit and promotion** (plan M23, M26). `./update.sh retrain` now
+also writes the quantile report for the new evaluation artifact
+(`src/uncertainty_models.py`), runs the E7 decision measure next to the old gate,
+and trains `refit_<date>` with a non-inferiority report
+(`artifacts/challengers/refit_<date>/non_inferiority.json`). Criterion v3's
+refit rule on locked rounds decides; the replay's `refit_recipe` is shown for
+information. Promotion is manual and refuses unless the rule is met:
+
+```bash
+.venv/bin/python src/maintenance_refit.py report refit_DATE
+.venv/bin/python src/maintenance_refit.py promote refit_DATE        # shows the difference; refuses without the v3 rule
+.venv/bin/python src/maintenance_refit.py promote refit_DATE --yes  # only after the rule is met
+```
+
+**Replay, decision measure and skill ladder** (plan E6, E7, E8, T8; diagnostics
+only, never counted in v1–v3):
+
+```bash
+.venv/bin/python src/replay.py                    # artifacts/replay/<UTC>/, about ten minutes (--no-refit is faster)
+.venv/bin/python src/decision_backtest.py --synthetic artifacts/decision_synthetic_DATE   # E7 on 66 historical rounds
+```
+
+`replay.py` replays every 2026-27 round that has an observation after the
+previous deadline (a capture, else a light fpl-data snapshot). Price, status and
+chance of playing come from that observation, never from the export after the
+round. Models: the production artifact the app used then, the production recipe
+refitted on every match before the deadline (`refit_recipe`), frozen challengers
+trained before the deadline, FPL's `ep_next`, `last5` and `season_avg`. Each round
+is scored on v2's cohort and with the E7 decision measure: in 300 synthetic
+squads each model makes its best single free transfer and picks XI and captain.
+The locked loop rounds are scored the same way. The leaderboard and the model
+card show the **skill ladder**: points per round against `ep_next` with a 95%
+interval. The old decision gate in `./update.sh retrain` is unchanged.
+
+**Feature timing** (plan T7, T9). `tests/test_feature_timing.py` fails if a
+column the production model or an active challenger reads is not `SAFE` in
+`data/processed/feature_metadata.csv`. Columns built at training or scoring time
+are classified in `build_features.MODEL_TIME_FEATURES`. The model card, the
+leaderboard and the replay reports say that 2025-26 was used before and that
+confirmation comes only from 2026-27 rounds locked after registration.
+
+**Intervals and big scorers on the replay** (plan M25, M24; diagnostics):
+`.venv/bin/python src/uncertainty_replay.py` after `replay.py`. It tests a
+per-position, per-availability rescaling of Q10 and Q90 fitted only on earlier
+rounds, and P(points ≥ 10) from the quantiles and from a classifier, including a
+captain test on synthetic squads with the hindsight ceiling and the most-owned
+floor. A policy is registered as a challenger only when its goal is met.
+
 **Shadow season** (`src/shadow_season.py`, plan E2): each policy (`hold`,
 `incumbent`, challengers) carries your real squad, bank, purchase prices and
 free transfers forward round by round. It decides from the loop's locked bundle
@@ -750,14 +818,14 @@ forecast Gameweek, the share of forecasts without market data, FPL `code`
 coverage, missed locks and the last evaluated round. Each issue is described
 by its effect on decisions.
 
-The app shows a banner while the lock window is open (30 hours before the
-deadline) and the round is not locked: **Lock window open for GW N – lock now**.
+The app shows a banner when the deadline is less than 30 hours away and no update
+is saved for the round: **Lock window open for GW N – lock now**.
 Its button runs the same `prospective_loop.py auto` as a background job on the
 machine running the API (`POST /api/loop/lock`; progress in
-`GET /api/loop/status`). **Refresh forecast** inside the window also starts the
-lock once the new forecast is saved (plan M16, 12 November 2026); if the lock
-check fails, the forecast is kept and the banner still offers the button.
-Nothing is scheduled; a second lock of a locked round is refused. The banner also lists rounds that were never locked and a stale
+`GET /api/loop/status`). **Refresh forecast** also saves the round once the new
+forecast is saved (plan M16, 12 November 2026; at any time before the deadline
+since 17 December); if that fails, the forecast is kept and the next refresh
+tries again. Nothing is scheduled. The banner also lists rounds that were never locked and a stale
 `fpl-data` checkout. A challenger becomes eligible
 for a *manual* promotion review only under the pre-registered criterion in
 [docs/prospective_criterion_2026-10-22.md](prospective_criterion_2026-10-22.md).
@@ -845,4 +913,4 @@ after the deadline **History → Top managers → Update** (or
 
 Two data checkouts live in the repository root and are ignored by Git:
 `data-source/` (https://github.com/vaastav/Fantasy-Premier-League) and
-`fpl-data/` (own collected data, a clone of the private https://github.com/henrikremmen/fpl-data).
+`fpl-data/` (own collected data, built from an empty folder by `src/fpl_collect.py`; see [setup](../SETUP.md)).

@@ -44,7 +44,7 @@ def latest_evaluation_artifact(root: Path) -> Path:
     return max(candidates, key=lambda path: (path / "model.joblib").stat().st_mtime)
 
 
-def cached_market(root: Path, season: str) -> pd.DataFrame:
+def cached_market(root: Path, season: str, extra: list[str] | None = None) -> pd.DataFrame:
     """Download and cache the source CSV, preserving the source bytes."""
     destination = root / "data/raw/decision_backtest" / f"merged_gw_{season}.csv"
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +56,7 @@ def cached_market(root: Path, season: str) -> pd.DataFrame:
             temporary = Path(handle.name)
         temporary.replace(destination)
     columns = [
-        "element", "name", "team", "position", "value", "GW", "kickoff_time", "minutes"
+        "element", "name", "team", "position", "value", "GW", "kickoff_time", "minutes", *(extra or [])
     ]
     raw = pd.read_csv(destination, usecols=columns)
     raw = raw[raw["position"].isin(POSITIONS)].copy()  # 2024-25 also contains managers
@@ -65,7 +65,7 @@ def cached_market(root: Path, season: str) -> pd.DataFrame:
     market = raw.groupby(["GW", "element"], as_index=False).agg(
         name=("name", "first"), team=("team", "first"),
         position=("position", "first"), value=("value", "first"),
-        minutes=("minutes", "sum"),
+        minutes=("minutes", "sum"), **{column: (column, "first") for column in extra or []},
     ).rename(columns={"element": "player_id"})
     if market[["team", "position", "value"]].isna().any().any():
         raise ValueError(f"Incomplete historical market metadata for {season}")
@@ -221,6 +221,142 @@ def paired_bootstrap(gameweeks: pd.DataFrame, candidate: str, reference: str,
     }
 
 
+POSITION_INDEX = {position: index for index, position in enumerate(START_LIMITS)}
+ELEMENT_TYPE = {"GK": 1, "DEF": 2, "MID": 3, "FWD": 4}
+
+
+def best_xi(positions: np.ndarray, scores: np.ndarray) -> np.ndarray:
+    """Exact best legal XI for a 15-player squad: each position's minimum by score, then the best of the rest under the maxima."""
+    limits = list(START_LIMITS.values())
+    order = np.argsort(-scores, kind="stable")
+    chosen, count = np.zeros(len(scores), bool), [0] * len(limits)
+    for index in order:
+        if count[positions[index]] < limits[positions[index]][0]:
+            chosen[index], count[positions[index]] = True, count[positions[index]] + 1
+    for index in order:
+        if sum(count) == 11:
+            break
+        if not chosen[index] and count[positions[index]] < limits[positions[index]][1]:
+            chosen[index], count[positions[index]] = True, count[positions[index]] + 1
+    return chosen
+
+
+def _lineup_value(positions, scores) -> float:
+    xi = best_xi(positions, scores)
+    return float(scores[xi].sum() + scores[xi].max())
+
+
+def synthetic_decisions(market: pd.DataFrame, predictions: dict[str, pd.Series], squads: list[list[int]],
+                        budget: int = 1000) -> pd.DataFrame:
+    """Plan E7: in every synthetic squad each model makes its best single transfer (or none), then picks XI and captain.
+
+    ``market``: player_id, position, team, value (price known before the deadline, tenths) and
+    actual_points. Scored with actual points, captain doubled, no autosubs and no hit (one free transfer).
+    """
+    market = market.drop_duplicates("player_id").set_index("player_id")
+    rows = []
+    for model, weekly in predictions.items():
+        predicted = weekly.reindex(market.index).fillna(0.0)
+        pool = {position: market.index[market.position.eq(position)][np.argsort(-predicted[market.position.eq(position)].to_numpy(),
+                                                                                  kind="stable")]
+                for position in START_LIMITS}
+        for number, squad in enumerate(squads):
+            squad = [player for player in squad if player in market.index]
+            if len(squad) != 15:
+                continue
+            members = market.loc[squad]
+            positions = members.position.map(POSITION_INDEX).to_numpy()
+            scores = predicted.loc[squad].to_numpy(float)
+            bank = budget - int(members.value.sum())
+            clubs = members.team.value_counts().to_dict()
+            best, best_value = list(squad), _lineup_value(positions, scores)
+            for slot, player in enumerate(squad):
+                out = members.loc[player]
+                for candidate in pool[out.position]:
+                    if predicted[candidate] <= scores[slot]:
+                        break  # sorted by forecast: nothing better is left
+                    info = market.loc[candidate]
+                    if (candidate not in squad and info.value <= out.value + bank
+                            and (info.team == out.team or clubs.get(info.team, 0) < 3)):
+                        trial = scores.copy()
+                        trial[slot] = predicted[candidate]
+                        value = _lineup_value(positions, trial)
+                        if value > best_value:
+                            best, best_value = squad[:slot] + [candidate] + squad[slot + 1:], value
+                        break
+            chosen = market.loc[best]
+            final_scores = predicted.loc[best].to_numpy(float)
+            xi = best_xi(chosen.position.map(POSITION_INDEX).to_numpy(), final_scores)
+            actual = chosen.actual_points.to_numpy(float)
+            captain = int(np.flatnonzero(xi)[np.argmax(final_scores[xi])])
+            rows.append({"model": model, "squad": number, "points": float(actual[xi].sum() + actual[captain]),
+                         "transfer": best != squad})
+    return pd.DataFrame(rows)
+
+
+def synthetic_backtest(root: Path, output: Path, artifact: Path | None = None, burn_in: int = 5,
+                       models: list[str] | None = None, count: int = 300) -> dict:
+    """E7 next to the unchanged gate: models compared on the same synthetic squads in every historical round.
+
+    Price and ownership are the previous round's ``value`` and ``selected`` (known before the deadline;
+    a new player's own first value is used). Writes only to ``output``; the evaluation artifact is read-only.
+    """
+    from criterion_v2 import CRITERION_V2, synthetic_squads
+    artifact = artifact or latest_evaluation_artifact(root)
+    oof = pd.read_csv(artifact / "validation_predictions.csv")
+    winner = str(json.loads((artifact / "settings.json").read_text())["winner"])
+    models = models or list(dict.fromkeys(["incumbent_blend", "long_history_mixture", winner]))
+    seasons = sorted(oof.loc[oof["model"].isin(models), "season"].unique())
+    markets = {}
+    for season in seasons:
+        market = cached_market(root, season, extra=["selected"]).sort_values(["player_id", "GW"])
+        before = market.groupby("player_id")[["value", "selected"]].shift(1)
+        market["value"] = before.value.fillna(market.value)
+        market["selected"] = before.selected.fillna(0)
+        markets[season] = market
+    prepared = prepare_predictions(oof, markets, models, burn_in)
+    frames = []
+    for (season, gameweek), rows in prepared.groupby(["season", "GW"], sort=True):
+        market = rows[rows.model.eq(models[0])]
+        elements = [{"id": int(r.player_id), "element_type": ELEMENT_TYPE[r.position], "team": r.team,
+                     "now_cost": int(r.value), "selected_by_percent": float(r.selected), "can_select": True}
+                    for r in market.itertuples()]
+        squads = synthetic_squads(elements, count, seed=CRITERION_V2["seed"] + int(gameweek))
+        predictions = {model: frame.set_index("player_id").prediction for model, frame in rows.groupby("model")}
+        frames.append(synthetic_decisions(market, predictions, squads).assign(season=season, GW=int(gameweek)))
+    table = pd.concat(frames, ignore_index=True)
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    table.to_csv(output / "synthetic_decisions.csv", index=False)
+    summary = synthetic_summary(table, reference=models[0], keys=["season", "GW"])
+    report = {"evaluation_artifact": str(artifact), "models": models, "reference": models[0], "seasons": seasons,
+              "burn_in_gameweeks": burn_in, "squads_per_round": count, "rounds": int(table.groupby(["season", "GW"]).ngroups),
+              "price": "previous round's value and selected (known before the deadline)",
+              "scope": "best single free transfer, XI and captain in each synthetic squad; no autosubs, chips or hits",
+              "gate": "reported next to decision_backtest.json; the deployment gate is unchanged", "comparisons": summary}
+    (output / "synthetic_decisions.json").write_text(json.dumps(report, indent=2))
+    return report
+
+
+def synthetic_summary(table: pd.DataFrame, reference: str, keys: list[str]) -> list[dict]:
+    """Paired by squad and round, block bootstrap over rounds, with the smallest detectable effect (80% power)."""
+    from criterion_v2 import _bootstrap
+    from criterion_v3 import CRITERION_V3, detectable_effect
+    pivot = table.pivot_table(index=[*keys, "squad"], columns="model", values="points")
+    out = []
+    for model in [m for m in pivot.columns if m != reference]:
+        per_round = (pivot[model] - pivot[reference]).dropna().groupby(level=list(range(len(keys)))).mean()
+        row = {"model": model, "reference": reference, "rounds": int(len(per_round)),
+               "mean_points_diff": float(per_round.mean()) if len(per_round) else None,
+               "ci": None, "sd_per_round": None, "detectable_effect": None}
+        if len(per_round) >= 2:
+            low, high, _ = _bootstrap(per_round.to_numpy(float), CRITERION_V3)
+            sd = float(per_round.std(ddof=1))
+            row.update(ci=[low, high], sd_per_round=sd, detectable_effect=detectable_effect(sd, len(per_round)))
+        out.append(row)
+    return out
+
+
 def run(root: Path, artifact: Path | None = None, burn_in: int = 5,
         models: list[str] | None = None) -> Path:
     artifact = artifact or latest_evaluation_artifact(root)
@@ -270,5 +406,10 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--artifact", type=Path)
     parser.add_argument("--burn-in", type=int, default=5)
+    parser.add_argument("--synthetic", type=Path, metavar="NEW_DIR",
+                        help="E7: decision measure on synthetic squads, written to NEW_DIR; the gate is not run")
     arguments = parser.parse_args()
-    run(arguments.root, arguments.artifact, arguments.burn_in)
+    if arguments.synthetic:
+        print(json.dumps(synthetic_backtest(arguments.root, arguments.synthetic, arguments.artifact, arguments.burn_in), indent=2))
+    else:
+        run(arguments.root, arguments.artifact, arguments.burn_in)

@@ -27,15 +27,18 @@ const timeline = process.env.TIMELINE_FIXTURE ? JSON.parse(readFileSync(process.
   timelineWeek(3, squadAfterMove, { final: false }),
 ] };
 const loopClosed = { event: 11, deadline: '2026-11-21T11:00:00Z', hours_to_deadline: 300, window_opens_at: '2026-11-20T05:00:00Z', window_open: false,
-  locked: false, lock_bundle: null, missed_locks: [], window_hours: 30, command: '.venv/bin/python src/prospective_loop.py auto',
+  locked: false, lock_bundle: null, missed_locks: [], window_hours: 30, status_line: 'Lock status: GW11 is not locked; the window opens 20 Nov 05:00 UTC. No lost rounds.', command: '.venv/bin/python src/prospective_loop.py auto',
   job: { state: 'idle', error: null, result: null, elapsed_seconds: 0 },
   fpl_data: { checkout: true, latest_snapshot_at: '2026-11-06T03:00:00Z', age_hours: 3, stale: false, exported_rounds: [1, 2], alert_hours: 36 } };
 const modelCard = { generated_at: '2026-11-06T15:00:00Z', production: { model_path: 'm', model_family: 'market_hgb', caveat: null },
   rounds: { shown: 2, counted_v1: 1, counted_v2: 0, needed: 8 }, claim: 'No model is declared better until a pre-registered criterion is met.',
+  skill_ladder: { replay_folder: 'artifacts/replay/x', generated_at: '2026-12-10T18:00:00Z', reference: 'fpl_ep_next', explored_season_caveat: null,
+    sources: { locked: { rounds: ['loop_gw12'], rows: [{ model: 'incumbent', rounds: 3, points_diff_mean: 1.58, points_ci: [-2.1, 4.4], mae_diff_mean: -0.245, mae_diff_ci: null }] },
+      replay: { rounds: ['replay_gw5'], rows: [{ model: 'last5', rounds: 8, points_diff_mean: -0.92, points_ci: [-2.18, 0.26], mae_diff_mean: -0.007, mae_diff_ci: null }] } } },
   leaderboard: [{ model: 'incumbent', rounds_shown: 2, rounds_counted: 1, team_points_diff_mean: 0, team_points_diff_ci: null, weekly_MAE_mean: 1.14, weekly_MAE_diff_mean: 0, brier_60plus_mean: .102, interval_coverage_mean: .871, criterion_met: false },
     { model: 'refit_20261022', rounds_shown: 1, rounds_counted: 1, team_points_diff_mean: 5, team_points_diff_ci: null, weekly_MAE_mean: 1.15, weekly_MAE_diff_mean: .01, brier_60plus_mean: .108, interval_coverage_mean: .886, criterion_met: false }],
   criterion_v2: [], calibration: { brier_60plus: .102, interval_coverage: .871, interval_nominal: .8, minutes_recalibration: { rounds: 2, needed: 6 } },
-  limitations: ['Odds cover only the next one or two Gameweeks; later fixtures use the model without market data.'],
+  limitations: ['2025-26 was used before to choose the production recipe; confirmation comes only from 2026-27 rounds locked after a criterion was registered.', 'Odds cover only the next one or two Gameweeks; later fixtures use the model without market data.'],
   data_quality: { generated_at: '2026-11-06T15:00:00Z', fpl_data: { checkout: true, latest_snapshot_at: '2026-11-06T14:55:00Z', age_hours: 1, stale: false, exported_rounds: [8, 9], alert_hours: 36 },
     capture: { capture: 'c', age_hours: 1, odds_coverage: { '10': 1, '11': 1, '12': 0 }, market_fallback_share: .75, sources: {} },
     code_coverage: { players: 670, with_history: 534, share: .797 }, understat: 'research only', missed_locks: [9], last_evaluated_round: 8,
@@ -192,6 +195,7 @@ test('this week: the steps in order, the XI after the transfer, and a checklist 
   const week = page.getByRole('region', { name: 'This week', exact: true });
   await expect(week.getByRole('heading', { name: 'Player 8 → Upgrade' })).toBeVisible();
   await expect(week).toContainText('Player 8 (£5.0m)');
+  await expect(week).toContainText('Lock status: GW11 is not locked; the window opens 20 Nov 05:00 UTC. No lost rounds.');  // O7
   await expect(week).toContainText('Plan A 80%');
   await expect(week).toContainText('Upgrade is close to a price rise (97%)');
   await expect(week.getByRole('heading', { name: 'Captain Upgrade' })).toBeVisible();
@@ -538,7 +542,11 @@ test('model card: data quality first, locked rounds with counts, no claim of sup
   await expect(card.getByText(/No odds for GW12/)).toBeVisible();
   await expect(card.getByText('GW10 100% · GW11 100% · GW12 0%')).toBeVisible();
   await expect(card.getByText('1 of 8 counted (v1) · 0 of 8 (v2)')).toBeVisible();
-  await expect(card.getByRole('row', { name: /Production \(incumbent\)/ })).toContainText('87%');
+  await expect(card.getByRole('row', { name: /Production \(incumbent\)/ }).first()).toContainText('87%');
+  await expect(card.getByRole('heading', { name: "Against FPL's own forecast" })).toBeVisible();  // E8 skill ladder
+  await expect(card.getByText('2025-26 was used before to choose the production recipe; confirmation comes only from 2026-27 rounds locked after a criterion was registered.')).toBeVisible();  // T9
+  await expect(card.getByRole('row', { name: /last5/ })).toContainText('-0.92');
+  await expect(card.getByRole('row', { name: /last5/ })).toContainText('-2.18 to +0.26');
   await expect(card.getByText(/never locked: GW9/)).toBeVisible();
   expect(app.errors).toEqual([]);
 });

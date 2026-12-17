@@ -32,7 +32,11 @@ When to run what, and what in the app needs it: [Updating](docs/updating.md).
 ```bash
 ./update.sh                                         # all routine steps below in order (./update.sh retrain also retrains)
 .venv/bin/python src/capture_fpl.py                 # new FPL snapshot + forecasts (what Refresh forecast does)
-.venv/bin/python src/prospective_loop.py auto       # before each deadline and after FPL checks a round (or the app's Lock button; Refresh forecast in the last 30 h also locks)
+.venv/bin/python src/prospective_loop.py auto       # saves the round for the model comparison and evaluates finished rounds; the last run before the deadline counts (Refresh forecast does the same)
+.venv/bin/python src/prospective_loop.py status     # one line: last saved update, deadline, lost rounds (update.sh ends with it)
+.venv/bin/python src/maintenance_refit.py report refit_DATE   # the retrain's refit challenger against production (promote refuses without criterion v3)
+.venv/bin/python src/uncertainty_replay.py          # interval calibration and P(points >= 10) on the replay (diagnostics)
+.venv/bin/python src/replay.py                      # replay this season's rounds and the skill ladder against FPL's ep_next (diagnostics)
 .venv/bin/python src/top_managers.py collect        # after a deadline: top 100, legacy, top 1% and YouTuber squads (or History → Top managers → Update)
 .venv/bin/python src/copy_check.py collect --entry <FPL id>   # who in your mini-leagues looks most like a YouTuber or a friend (also part of Update)
 .venv/bin/python src/fpl_collect.py --data-root fpl-data auto   # own data: daily snapshot, deadline checkpoints, finished rounds
@@ -67,7 +71,8 @@ outcome ranges, and **Upside** weights the ceiling (0.7 × expected + 0.3 × Q90
 - The production model is never replaced automatically. Challengers are locked
   before each deadline and scored afterwards on a leaderboard
   (`artifacts/prospective_eval/leaderboard.md`) under a
-  [pre-registered criterion](docs/prospective_criterion_2026-10-22.md).
+  [pre-registered criterion](docs/prospective_criterion_2026-10-22.md)
+  ([v2](docs/prospective_criterion_v2_2026-11-06.md), [v3](docs/prospective_criterion_v3_2026-12-10.md), all reported side by side).
 
 ## Tests
 
@@ -88,4 +93,4 @@ npm run typecheck:mobile && npm run test:mobile
 
 Two data checkouts live in the repository root and are ignored by Git:
 `data-source/` ([vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League))
-and `fpl-data/` (own collected data, a clone of the private github.com/henrikremmen/fpl-data).
+and `fpl-data/` (own collected data, built from an empty folder by `src/fpl_collect.py`; see [setup](SETUP.md)).
