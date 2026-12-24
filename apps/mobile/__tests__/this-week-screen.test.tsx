@@ -34,4 +34,18 @@ describe("This week (W1)", () => {
     fireEvent.press(screen.getAllByText("Mark done")[0]);
     expect(toggled).toEqual(["transfers"]);
   });
+
+  it("says which move was rejected, and why, when the advice is to roll", () => {
+    const roll = { preferred_roll: true, gain_over_roll: 2.7, minimum_gain: 8, candidate_out: ["Rogers", "Isak"], candidate_in: ["Wirtz", "Jackson"] };
+    const rolled = (comparison: object) => ({ ...week, sell: [], buy: [], strategy: { ...week.strategy,
+      transfer: { title: "Roll the free transfer", hit: 0, free_transfers_before: 4, horizon: 3, roll_comparison: { ...roll, ...comparison } } } }) as unknown as ThisWeek;
+    const show = (comparison: object) => <ThisWeekView team={team} week={rolled(comparison)} done={[]} onToggle={() => undefined} />;
+    const view = render(show({}));
+    expect(screen.getByText("No transfer. Keep 4 free transfers. Considered, not recommended: Rogers, Isak → Wirtz, Jackson. "
+      + "2.7 planning points better than rolling over 3 GW, but your Autopilot policy requires 8.0 for the free transfers it uses.")).toBeTruthy();
+    view.rerender(show({ gain_over_roll: 9 }));
+    expect(screen.getByText(/could not prove a gain of 8.0/)).toBeTruthy();
+    view.rerender(show({ candidate_out: [], candidate_in: [] }));  // nothing better than the squad was found
+    expect(screen.getByText("No transfer. Keep 4 free transfers.")).toBeTruthy();
+  });
 });
