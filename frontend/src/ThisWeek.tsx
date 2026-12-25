@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Breakpoint, Player, ShadowSummary, TeamResponse, ThisWeek as Week } from "@fplmodell/api-client";
-import { CHIP_LABELS, type AdviceSummary, type Chip, adviceDiff, adviceSummary, formatDeadline, formatMoney, formatPoints, fplChecklist } from "@fplmodell/shared";
+import { CHIP_LABELS, type AdviceSummary, type Chip, adviceDiff, adviceSummary, formatDeadline, formatMoney, formatPoints, fplChecklist, rejectedMove } from "@fplmodell/shared";
 import { api } from "./api";
 import { Icon } from "./icons";
 import { PlayerName, useWorkspace } from "./Workspace";
@@ -76,6 +76,7 @@ export function ThisWeek({ team, onNavigate }: { team: TeamResponse; onNavigate:
     catch { setCopied("Copying is blocked in this browser; the steps are listed above."); }
   };
   const s = week?.strategy;
+  const rejected = s ? rejectedMove(s.transfer) : null;
   const rising = s ? s.price_alerts.targets_rising.filter(p => week!.buy.some(b => b.id === p.id)) : [];
   const shares = week?.robustness ? Object.entries(week.robustness.chosen_share).sort((a, b) => b[1] - a[1]) : [];
   const playNow = week?.chips.best_by_chip.filter(c => c.event === team.target_event && c.decision !== "HOLD" && c.decision !== "UNAVAILABLE") ?? [];
@@ -100,7 +101,8 @@ export function ThisWeek({ team, onNavigate }: { team: TeamResponse; onNavigate:
           <div><dt>Afterwards</dt><dd>{s.transfer.bank_after != null ? `£${s.transfer.bank_after.toFixed(1)}m in the bank` : "Bank unknown"} · {s.transfer.hit ? `−${s.transfer.hit} points hit` : "no hit"}</dd></div>
         </dl> : <p className="section-copy">No transfer this week. You keep {s.transfer.free_transfers_before} free transfer{s.transfer.free_transfers_before === 1 ? "" : "s"} for later.</p>}
         <dl className="fact-list">
-          {s.transfer.roll_comparison?.gain_over_roll != null && <div><dt>Gain over rolling ({s.transfer.horizon} GW)</dt><dd>{formatPoints(s.transfer.roll_comparison.gain_over_roll)} planning points · {s.transfer.confidence} confidence</dd></div>}
+          {rejected && <div><dt>Considered, not recommended</dt><dd>{rejected.move}<br />{rejected.reason}</dd></div>}
+          {!rejected && s.transfer.roll_comparison?.gain_over_roll != null && <div><dt>Gain over rolling ({s.transfer.horizon} GW)</dt><dd>{formatPoints(s.transfer.roll_comparison.gain_over_roll)} planning points · {s.transfer.confidence} confidence</dd></div>}
           {shares.length > 0 && <div><dt>Across {week.robustness!.scenarios} sampled scenarios</dt><dd>{shares.map(([name, share]) => `${name} ${Math.round(share * 100)}%`).join(" · ")}</dd></div>}
         </dl>
         {rising.map(p => <p key={p.id} className="workspace-warning" role="status">{p.name} is close to a price rise ({Math.round(p.price_change_projected_percent ?? p.price_change_percent ?? 0)}%). If you are sure, buy before tonight's price update.</p>)}

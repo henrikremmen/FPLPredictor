@@ -3,7 +3,7 @@ import { Linking, Share, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { TeamResponse, ThisWeek } from "@fplmodell/api-client";
-import { CHIP_LABELS, type Chip, adviceDiff, adviceSummary, formatMoney, formatPoints, fplChecklist } from "@fplmodell/shared";
+import { CHIP_LABELS, type Chip, adviceDiff, adviceSummary, formatMoney, formatPoints, fplChecklist, rejectedMove } from "@fplmodell/shared";
 import { Button, Card } from "../components/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useThisWeek } from "../hooks/useFeatures";
@@ -46,10 +46,11 @@ export function ThisWeekView({ team, week, done, onToggle, changed = [], lockSta
   const captain = lineup.starters.find(p => p.role === "C")?.name ?? s.captain.captain.name;
   const vice = lineup.starters.find(p => p.role === "VC")?.name ?? s.captain.vice_captain.name;
   const play = week.chips.best_by_chip.filter(c => c.event === team.target_event && (c.decision === "PLAY" || c.decision === "CONSIDER"));
+  const rejected = rejectedMove(s.transfer);
   const lines: Record<(typeof STEPS)[number], [string, string]> = {
     transfers: [s.transfer.title, week.sell.length
       ? `Sell ${names(week.sell)}. Buy ${names(week.buy)}.${s.transfer.hit ? ` −${s.transfer.hit} points hit.` : ""}`
-      : `No transfer. Keep ${s.transfer.free_transfers_before} free transfer${s.transfer.free_transfers_before === 1 ? "" : "s"}.`],
+      : `No transfer. Keep ${s.transfer.free_transfers_before} free transfer${s.transfer.free_transfers_before === 1 ? "" : "s"}.${rejected ? ` Considered, not recommended: ${rejected.move}. ${rejected.reason}` : ""}`],
     lineup: [`Lineup ${lineup.formation}`, `${lineup.starters.map(p => p.name).join(", ")}. Bench: ${lineup.bench.map(p => p.name).join(", ")}. With autosubs and VC: ${formatPoints(week.lineup_value.expected_with_autosubs)} xP.`],
     captain: [`Captain ${captain}`, `Vice-captain ${vice}. ${s.captain.reason}`],
     chip: [play.length ? `Consider ${play.map(c => CHIP_LABELS[c.chip as Chip] ?? c.chip).join(" or ")}` : "No chip this week", week.chips.recommendation],
